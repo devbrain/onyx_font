@@ -212,7 +212,8 @@ struct font_metrics {
 
 ### Bitmap Fonts (`bitmap_font`)
 
-Fixed-size raster fonts where each glyph is a 1-bit per pixel bitmap.
+Fixed-size raster fonts. Each glyph is a bitmap of 1, 2, 4 or 8 bits per pixel; game fonts keep
+their palette indices, one of which is transparent.
 
 **Characteristics:**
 - Pixel-perfect at native size
@@ -223,7 +224,13 @@ Fixed-size raster fonts where each glyph is a 1-bit per pixel bitmap.
 **Common sources:**
 - Windows .FON files (System, Terminal, Fixedsys)
 - Raw BIOS dumps (VGA 8x8, 8x14, 8x16)
+- Game fonts (see [Game Fonts](game_fonts.md))
 - Converted from vector/TTF fonts
+
+**Codes.** Glyph codes are `char32_t`. Most fonts cover a range of codes (`get_first_char()` to
+`get_last_char()`); some map their codes to glyphs instead (`get_codes()`), with gaps, codes
+sharing a glyph, or code points past a byte (`charset::unicode`). `has_glyph(code)` tells whether a
+code has a glyph, `find_glyph(code)` its index.
 
 ```cpp
 #include <onyx_font/bitmap_font.hh>
@@ -233,13 +240,19 @@ bitmap_font font = font_factory::load_bitmap(data, 0);
 // Get glyph bitmap
 bitmap_view glyph = font.get_glyph('A');
 
-// Access pixels
+// Access pixels: pixel() is whether a pixel is ink (not the transparent value)
 for (uint16_t y = 0; y < glyph.height(); ++y) {
     for (uint16_t x = 0; x < glyph.width(); ++x) {
         if (glyph.pixel(x, y)) {
             draw_pixel(pen_x + x, pen_y + y, color);
         }
     }
+}
+
+// Glyphs of more than 1 bit: value() is the palette index
+if (font.get_bits_per_pixel() > 1) {
+    std::uint8_t index = glyph.value(0, 0);
+    bool ink = index != font.get_transparent();
 }
 
 // Or use packed row access for speed
@@ -430,6 +443,23 @@ opts.char_count = 96;
 opts.msb_first = true;
 opts.name = "Custom 8x12";
 auto font = font_factory::load_raw(data, opts);
+```
+
+### Loading Game Fonts
+
+The bitmap fonts of 26 DOS and Windows games load through the font registry, detected from the data
+or by decoder name. See [Game Fonts](game_fonts.md) for the formats.
+
+```cpp
+#include <onyx_font/font_registry.hh>
+
+auto& registry = font_registry::instance();
+if (const auto* decoder = registry.find_bitmap_decoder(data)) {
+    bitmap_font font = decoder->load(data, 0);   // e.g. "WWFont v3" for a Command & Conquer font
+}
+
+// A format detection skips (its decoder's auto_detect() is false) loads by name
+bitmap_font font = registry.find_bitmap_decoder("ww_v1")->load(data, 0);
 ```
 
 ---
@@ -1405,6 +1435,9 @@ if (auto* decoder = registry.find_bitmap_decoder(file_data)) {
     // Load a specific font
     bitmap_font font = decoder->load(file_data, 0);
 }
+
+// Decoders whose formats random data could pass (auto_detect() == false) are not tried when
+// sniffing; find them by name
 
 // Find decoder by name
 if (auto* decoder = registry.find_vector_decoder("bgi")) {

@@ -1,0 +1,114 @@
+# Game Fonts
+
+onyx_font reads the bitmap fonts of 26 DOS and Windows games and tools. The loaders are ported
+from Nyerguds' [Westwood Font Editor](http://nyerguds.arsaneus-design.com/project_stuff/2016/WWFontEditor/)
+1.15 (C#, WTFPL). Each format is a `bitmap_font_decoder` in the `font_registry`.
+
+```cpp
+#include <onyx_font/font_registry.hh>
+
+auto& registry = onyx_font::font_registry::instance();
+
+// Detected from the data
+if (const auto* decoder = registry.find_bitmap_decoder(file_data)) {
+    onyx_font::bitmap_font font = decoder->load(file_data, 0);
+}
+
+// By name: needed for formats detection skips (auto_detect() == false)
+onyx_font::bitmap_font font = registry.find_bitmap_decoder("ww_v1")->load(file_data, 0);
+```
+
+Each file holds one font. Game fonts carry no name of their own, so a font takes its format's
+name ("WWFont v3", "DYN v4", ...).
+
+## Formats
+
+The table lists formats in detection order: signatures first, then sizes stored in the header,
+then weaker checks. A file goes to the first format that accepts it, after onyx_font's own
+formats (Windows, GEM, BGI). The **Bits** column gives bits per pixel.
+
+| Decoder | Font name | Extensions | Bits | Games |
+|---------|-----------|------------|------|-------|
+| `jazz_c` | JazzFntC | .0fn | 8 | Jazz Jackrabbit (packed) |
+| `dyn_v3` | DYN v3 | .fnt | 1 | Die Hard, MechWarrior, A-10 Tank Killer, F-14 Tomcat, Ghostbusters II, ... |
+| `dyn_v4` | DYN v4 | .fnt | 1 | Red Baron, Rise of the Dragon, Heart of China, Willy Beamish, Betrayal at Krondor, The Incredible Machine, ... |
+| `dyn_v5` | DYN v5 | .fnt | 8 | Betrayal at Krondor, Front Page Sports Football |
+| `dyn_v6` | DYN v6 | .fon | 8 | Front Page Sports Football Pro |
+| `ww_bitfont` | WW BitFont (RA2) | .fnt | 1 | Command & Conquer: Red Alert 2 |
+| `ww_bitfont_nox` | WW BitFont (NoX) | .fnt | 1 | Nox |
+| `ww_bitfont_unicode` | WW BitFont (Unicode) | .fnt | 1 | Command & Conquer: Red Alert 2 |
+| `ww_v4` | WWFont v4 | .fnt | 8 | Command & Conquer: Tiberian Sun |
+| `ww_v3` | WWFont v3 | .fnt | 4 | Dune II, Command & Conquer, Red Alert, Kyrandia 2 and 3, Lands of Lore |
+| `ww_v2` | WWFont v2 | .fnt | 1 | Eye of the Beholder I-III, BattleTech: The Crescent Hawk's Revenge |
+| `d2k` | IG D2K | .fnt | 8 | Dune 2000 |
+| `kort` | KORTFont | .fnt | 1 | King Arthur's Knights of the Round Table |
+| `esi` | ESI Font | .esi, .sms | 1 | Empire: Wargame of the Century, Jeopardy!, Family Feud, Tracon, ... |
+| `dot_writer` | DotWriter font | .pr, .pri | 1 | DotWriter printer fonts |
+| `jazz` | JazzFnt | .000 | 8 | Jazz Jackrabbit |
+| `emo` | EmoFnt (CGSP) | .ppp | 8 | Cover Girl Strip Poker |
+| `dyn_sq5` | DYN SQ5 | .fon | 1 | Space Quest V |
+| `cent` | CentFont | .fnt | 1 | Centurion: Defender of Rome |
+| `dyn_v2` | DYN v2 | .fnt | 1 | Abrams Battle Tank, The Train: Escape to Normandy |
+| `dyn_v1b` | DYN v1b | .f16, .dat | 1 | Pete Rose Pennant Fever, Skyfox II, Arctic Fox |
+| `dyn_v1a` | DYN v1a | .f4 | 1 | Pete Rose Pennant Fever |
+| `mythos` | MythFont | .vgs | 8 | The Lost Files of Sherlock Holmes, Bodyworks Voyager |
+| `kotb` | KotBFont | .fnt | 1 | Kings of the Beach |
+| `tran` | TranFont | .gda | 1 | Transylvania I and II |
+| `ww_v1` | WWFont v1 | .fnt | 1 | Wargame Construction Set, DragonStrike, A Nightmare on Elm Street |
+
+`ww_v1` is a 1,024-byte file with nothing else to check, so detection skips it and it loads by
+name only.
+
+Packings: Dynamix v4/v5 use Dynamix RLE or LZW; JazzFntC uses Jazz RLE; EmoFnt uses PPP RLE;
+MythFont uses flag RLE or collapsed transparency. A packed stream must unpack to exactly the size
+its format names. Otherwise, or if a code makes no sense, the file is refused.
+
+## Glyphs
+
+- **Depth.** Glyphs keep their palette indices at the format's depth. `bitmap_view::value()`
+  reads an index and `pixel()` tells whether it is not the transparent one. Index 0 is
+  transparent, except in JazzFnt (0xFE) and MythFont (0xFF). `font_source` draws every
+  non-transparent index as ink.
+- **Codes.** Most formats cover a range of codes. Three map their codes instead
+  (`bitmap_font::get_codes()`):
+  - WW BitFont (Unicode) maps code points to shared glyphs;
+  - JazzFnt and JazzFntC map a table of letters, digits and signs.
+- **Spaces.** Formats that store no space glyph get a blank one, the way the editor makes it
+  (D2K, ESI, DotWriter, JazzFnt, JazzFntC, EmoFnt, MythFont).
+
+## Metrics
+
+- **Cell.** A glyph's offset from the top of the cell becomes transparent rows above it. The
+  cell is the font's height, and ink below it makes it taller. Rows a glyph stores below its ink
+  do not.
+- **Baseline.** `font_metrics::ascent` is the baseline the file stores, where it has one: Dynamix
+  v4, v5 and v6, ESI, JazzFntC. If the file has none, or stores 0, the baseline is the row where
+  most glyphs' ink ends; glyphs without ink do not vote.
+- **Gap.** BitFonts set one pixel between characters and D2K reads the gap from its header,
+  both as `glyph_spacing::c_space`.
+
+## Character sets
+
+Codes keep the bytes the game used. Fonts are `charset::latin1` ("bytes as they are"). The
+exceptions:
+- **Jazz Jackrabbit:** `charset::cp437`. The table's accented letters sit at their code
+  page 437 codes.
+- **BitFonts with codes above 0xFF:** `charset::unicode`.
+
+## Where onyx_font differs from the editor
+
+- The editor's BitFont loader accepted any signature. onyx_font needs "FoNt" or "tNoF".
+- The editor's Unicode BitFont loader stopped at the first unused table entry. onyx_font reads
+  every entry the table points to.
+- The editor read Dynamix v4-v6 glyph offsets as signed 16-bit values. Its writer stores them
+  unsigned, and onyx_font reads them unsigned.
+- Packed data that ends early, an RLE run of no bytes, and an LZW code past the entry being
+  made are refused. The editor filled zeros or read garbage.
+- In the baseline heuristic, glyphs without ink do not vote; in the editor they voted for row 0.
+- Some files are refused because the editor could not load them either: it threw an exception
+  outside its "not this format" errors. Examples:
+  - JazzFnt with more glyphs than its table;
+  - ESI whose slot shift falls before the first slot;
+  - fonts whose codes would run past 255.
+- The editor's MK font type has no failure conditions, and the editor does not detect it.
+  onyx_font does not port it.

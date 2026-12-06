@@ -2,13 +2,14 @@
 
 [![CI](https://github.com/devbrain/onyx_font/actions/workflows/ci.yml/badge.svg)](https://github.com/devbrain/onyx_font/actions/workflows/ci.yml)
 
-A modern C++20 library for loading, manipulating, and rendering fonts from multiple formats including Windows FON/FNT, TrueType, OpenType, and Borland BGI files.
+A modern C++20 library for loading, manipulating, and rendering fonts from multiple formats including Windows FON/FNT, TrueType, OpenType, Borland BGI files, and the bitmap fonts of 26 DOS and Windows games.
 
 ---
 
 ## Features
 
 - **Multi-format support** - Load fonts from TTF, OTF, TTC, Windows FON/FNT, GEM, and Borland BGI files
+- **Game fonts** - The bitmap fonts of 26 DOS and Windows games and tools (Westwood, Dynamix, Jazz Jackrabbit, ...), ported from Nyerguds' Westwood Font Editor
 - **Extensible architecture** - Add custom format decoders without modifying library source
 - **Automatic format detection** - Analyze font containers and enumerate embedded fonts
 - **High-quality rendering** - Antialiased text rasterization with subpixel positioning
@@ -32,6 +33,7 @@ A modern C++20 library for loading, manipulating, and rendering fonts from multi
 | GEM | .fnt, .gft | GEM/Atari ST bitmap font |
 | Borland BGI | .chr | Borland Graphics Interface stroke font |
 | Raw BIOS | .bin | VGA/EGA font dumps (8x8, 8x14, 8x16) |
+| Game fonts | .fnt, .fon, .f4, .f16, .esi, .pr, .000, .0fn, .ppp, .vgs, .gda | 26 game formats: Westwood, Dynamix, Jazz Jackrabbit, ... (see [Game Fonts](docs/game_fonts.md)) |
 
 ## Requirements
 
@@ -229,6 +231,7 @@ renderer.draw("Hello, GPU!", 100, 100, blit);
 ## Documentation
 
 - **[Programmer's Guide](docs/programmers_guide.md)** - Comprehensive usage guide with examples
+- **[Game Fonts](docs/game_fonts.md)** - The game font formats, how they load, and where they differ from Westwood Font Editor
 - **API Reference** - Generated with Doxygen (build with `-DONYX_FONT_BUILD_DOCS=ON`)
 
 ### Building Documentation
