@@ -7,11 +7,78 @@
 #include <doctest/doctest.h>
 #include <onyx_font/text/font_source.hh>
 #include <onyx_font/text/raster_target.hh>
+#include <onyx_font/text/text_style.hh>
 #include <onyx_font/font_factory.hh>
+#include <onyx_font/ttf_font.hh>
+#include <onyx_font/utils/freetype_font.hh>
 #include "test_data.hh"
+
+#include <algorithm>
+#include <climits>
+#include <cstdint>
+#include <vector>
 
 using namespace onyx_font;
 using namespace onyx_font::test;
+
+namespace {
+    // Records the box of the pixels written (alpha > 0), and the writes that fall outside it
+    struct probe_target {
+        int w;
+        int h;
+        int min_x = INT_MAX;
+        int min_y = INT_MAX;
+        int max_x = INT_MIN;
+        int max_y = INT_MIN;
+        int inside = 0;
+        int outside = 0;
+
+        probe_target(int width_, int height_) : w(width_), h(height_) {}
+
+        void put_pixel(int x, int y, std::uint8_t alpha) {
+            if (x < 0 || y < 0 || x >= w || y >= h) {
+                ++outside;
+                return;
+            }
+            ++inside;
+            if (alpha == 0) return;
+            min_x = std::min(min_x, x);
+            min_y = std::min(min_y, y);
+            max_x = std::max(max_x, x);
+            max_y = std::max(max_y, y);
+        }
+        [[nodiscard]] int width() const { return w; }
+        [[nodiscard]] int height() const { return h; }
+        [[nodiscard]] bool empty() const { return min_x > max_x; }
+    };
+
+    // The pixels a source draws for a glyph with the pen at (x, y), in a 200x200 buffer
+    std::vector<std::uint8_t> drawn(const font_source& source, char32_t c, float size, int x, int y,
+                                    const render_style* style = nullptr) {
+        owned_grayscale_target target(200, 200);
+        if (style) {
+            source.rasterize_styled_glyph(c, size, target, x, y, *style);
+        } else {
+            source.rasterize_glyph(c, size, target, x, y);
+        }
+        return {target.data(), target.data() + 200 * 200};
+    }
+
+    // FreeType's bitmap placed with its top-left at the pen plus its offset
+    std::vector<std::uint8_t> placed(const ft_glyph_bitmap& bitmap, int x, int y) {
+        std::vector<std::uint8_t> out(200 * 200, 0);
+        for (int gy = 0; gy < bitmap.height; ++gy) {
+            for (int gx = 0; gx < bitmap.width; ++gx) {
+                const int px = x + bitmap.offset_x + gx;
+                const int py = y + bitmap.offset_y + gy;
+                REQUIRE((px >= 0 && px < 200 && py >= 0 && py < 200));
+                out[static_cast<std::size_t>(py * 200 + px)] =
+                    bitmap.bitmap[static_cast<std::size_t>(gy * bitmap.width + gx)];
+            }
+        }
+        return out;
+    }
+}
 
 TEST_SUITE("font_source") {
 
@@ -315,5 +382,162 @@ TEST_SUITE("font_source") {
             if (b > 0) ++pixel_count;
         }
         CHECK(pixel_count > 10);  // Should have at least some pixels
+    }
+
+    TEST_CASE("a TrueType glyph lands at the pen plus its bitmap's offset, as bitmap and vector glyphs do") {
+        REQUIRE(test_data::file_exists(test_data::ttf_arial()));
+        const auto data = test_data::load_ttf_arial();
+        bool some_offset = false;
+        for (const bool mono : {false, true}) {
+            CAPTURE(mono);
+            freetype_font ft(data, 0);
+            ft.set_monochrome(mono);
+            auto source = font_source::from_ttf_bytes(data);
+            REQUIRE(source.is_valid());
+            source.set_monochrome(mono);
+            for (const char32_t c : {U'j', U'i', U'f', U'A', U'W', U'y', U'('}) {
+                CAPTURE(static_cast<std::uint32_t>(c));
+                const auto bitmap = ft.rasterize(c, 24.0f);
+                REQUIRE(bitmap);
+                some_offset = some_offset || bitmap->offset_x != 0;
+                CHECK(drawn(source, c, 24.0f, 100, 100) == placed(*bitmap, 100, 100));
+            }
+        }
+        CHECK(some_offset); // the glyphs above include ones whose ink does not start at the pen
+    }
+
+    TEST_CASE("a styled TrueType glyph lands at the pen plus its bitmap's offset") {
+        REQUIRE(test_data::file_exists(test_data::ttf_arial()));
+        const auto data = test_data::load_ttf_arial();
+        const freetype_font ft(data, 0);
+        const auto source = font_source::from_ttf_bytes(data);
+        REQUIRE(source.is_valid());
+
+        render_style style;
+        style.style = text_style::bold | text_style::italic;
+        ft_render_style ft_style;
+        ft_style.bold = true;
+        ft_style.italic = true;
+        ft_style.italic_skew = style.italic_shear;
+        ft_style.bold_strength = calc_bold_strength(24.0f); // what render_style's automatic strength means
+        for (const char32_t c : {U'j', U'i', U'A', U'W', U'l'}) {
+            CAPTURE(static_cast<std::uint32_t>(c));
+            const auto bitmap = ft.rasterize_styled(c, 24.0f, ft_style);
+            REQUIRE(bitmap);
+            CHECK(drawn(source, c, 24.0f, 100, 100, &style) == placed(*bitmap, 100, 100));
+        }
+    }
+
+    TEST_CASE("rasterizing writes only inside the target, for every kind of source") {
+        const auto bitmap_data = test_data::load_fon_helva();
+        const auto bitmap = font_factory::load_bitmap(bitmap_data, 0);
+        const auto vector_data = test_data::load_bgi_litt();
+        const auto vector = font_factory::load_vector(vector_data, 0);
+        REQUIRE(test_data::file_exists(test_data::ttf_arial()));
+        const auto ttf_data = test_data::load_ttf_arial();
+
+        std::vector<font_source> sources;
+        sources.push_back(font_source::from_bitmap(bitmap));
+        sources.push_back(font_source::from_vector(vector));
+        sources.push_back(font_source::from_ttf_bytes(ttf_data));
+
+        render_style styled;
+        styled.style = text_style::bold | text_style::italic;
+        // The glyph straddles each edge of a 20x20 target in turn
+        const int pens[][2] = {{-6, 14}, {14, 14}, {4, 4}, {4, 26}};
+        for (const auto& source : sources) {
+            CAPTURE(static_cast<int>(source.type()));
+            int inside = 0;
+            for (const auto& pen : pens) {
+                CAPTURE(pen[0]);
+                CAPTURE(pen[1]);
+                probe_target plain(20, 20);
+                source.rasterize_glyph(U'W', 16.0f, plain, pen[0], pen[1]);
+                CHECK(plain.outside == 0);
+                probe_target bold_italic(20, 20);
+                source.rasterize_styled_glyph(U'W', 16.0f, bold_italic, pen[0], pen[1], styled);
+                CHECK(bold_italic.outside == 0);
+                inside += plain.inside + bold_italic.inside;
+            }
+            CHECK(inside > 0);
+        }
+    }
+
+    TEST_CASE("vector glyph metrics: the box of the strokes drawn") {
+        const auto data = test_data::load_bgi_litt();
+        const auto font = font_factory::load_vector(data, 0);
+        const auto source = font_source::from_vector(font);
+        int glyphs = 0;
+        for (const float size : {24.0f, 50.0f}) {
+            CAPTURE(size);
+            for (char32_t c = 32; c < 127; ++c) {
+                if (!source.has_glyph(c)) continue;
+                CAPTURE(static_cast<std::uint32_t>(c));
+                const auto m = source.get_glyph_metrics(c, size);
+                probe_target t(600, 600);
+                source.rasterize_glyph(c, size, t, 300, 300);
+                if (t.empty()) {
+                    // Nothing drawn (the space): no box, only an advance
+                    CHECK(m.width == 0);
+                    CHECK(m.height == 0);
+                    CHECK(m.advance_x > 0);
+                    continue;
+                }
+                ++glyphs;
+                // Antialiased strokes cover the pixels their centre lines pass through, and at most one more
+                // (give or take float rounding)
+                constexpr float spread = 1.0f + 1e-4f;
+                const float left = static_cast<float>(t.min_x - 300);
+                const float top = static_cast<float>(300 - t.min_y);
+                const float right = static_cast<float>(t.max_x - 300 + 1);
+                const float bottom = static_cast<float>(300 - t.max_y - 1);
+                CHECK(m.bearing_x >= left - spread);
+                CHECK(m.bearing_x <= left + spread);
+                CHECK(m.bearing_y >= top - spread);
+                CHECK(m.bearing_y <= top + spread);
+                CHECK(m.bearing_x + m.width >= right - spread);
+                CHECK(m.bearing_x + m.width <= right + spread);
+                CHECK(m.bearing_y - m.height >= bottom - spread);
+                CHECK(m.bearing_y - m.height <= bottom + spread);
+            }
+        }
+        CHECK(glyphs > 100);
+    }
+
+    TEST_CASE("a glyph's pixels do not depend on where it is drawn") {
+        const auto bitmap_data = test_data::load_fon_helva();
+        const auto bitmap = font_factory::load_bitmap(bitmap_data, 0);
+        const auto vector_data = test_data::load_bgi_litt();
+        const auto vector = font_factory::load_vector(vector_data, 0);
+        REQUIRE(test_data::file_exists(test_data::ttf_arial()));
+        const auto ttf_data = test_data::load_ttf_arial();
+
+        std::vector<font_source> sources;
+        sources.push_back(font_source::from_bitmap(bitmap));
+        sources.push_back(font_source::from_vector(vector));
+        sources.push_back(font_source::from_ttf_bytes(ttf_data));
+
+        render_style plain;
+        render_style bold_italic;
+        bold_italic.style = text_style::bold | text_style::italic;
+        for (const auto& source : sources) {
+            CAPTURE(static_cast<int>(source.type()));
+            for (const auto* style : {&plain, &bold_italic}) {
+                for (const char32_t c : {U'A', U'W', U'g', U'(', U'%'}) {
+                    CAPTURE(static_cast<std::uint32_t>(c));
+                    // The same glyph, its pen moved by whole pixels: the same pixels, moved
+                    const auto near = drawn(source, c, 30.0f, 40, 50, style);
+                    const auto far = drawn(source, c, 30.0f, 40 + 97, 50 + 83, style);
+                    std::vector<std::uint8_t> moved(200 * 200, 0);
+                    for (int y = 0; y + 83 < 200; ++y) {
+                        for (int x = 0; x + 97 < 200; ++x) {
+                            moved[static_cast<std::size_t>((y + 83) * 200 + x + 97)] =
+                                near[static_cast<std::size_t>(y * 200 + x)];
+                        }
+                    }
+                    CHECK(far == moved);
+                }
+            }
+        }
     }
 }

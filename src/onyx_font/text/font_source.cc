@@ -15,6 +15,7 @@
 #include <euler/dda/thick_line_iterator.hh>
 #include <euler/coordinates/point2.hh>
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <optional>
@@ -293,24 +294,48 @@ glyph_metrics font_source::get_glyph_metrics(char32_t codepoint, float size) con
             float scale = size / static_cast<float>(metrics.pixel_height);
 
             result.advance_x = static_cast<float>(glyph->width) * scale;
-            result.bearing_x = 0;
 
-            int min_x = 0, min_y = 0, max_x = 0, max_y = 0;
+            // The box of the segments drawn, walked as rasterize_vector walks them: moves and segments
+            // after an END take no ink, so they do not count
+            int min_x = INT_MAX, min_y = INT_MAX, max_x = INT_MIN, max_y = INT_MIN;
             int pen_x = 0, pen_y = 0;
+            bool pen_down = true;
+            const auto take = [&](int px, int py) {
+                min_x = std::min(min_x, px);
+                min_y = std::min(min_y, py);
+                max_x = std::max(max_x, px);
+                max_y = std::max(max_y, py);
+            };
             for (const auto& cmd : glyph->strokes) {
-                if (cmd.type != stroke_type::END) {
-                    pen_x += cmd.dx;
-                    pen_y += cmd.dy;
-                    min_x = std::min(min_x, pen_x);
-                    min_y = std::min(min_y, pen_y);
-                    max_x = std::max(max_x, pen_x);
-                    max_y = std::max(max_y, pen_y);
+                switch (cmd.type) {
+                    case stroke_type::MOVE_TO:
+                        pen_x += cmd.dx;
+                        pen_y += cmd.dy;
+                        pen_down = true;
+                        break;
+                    case stroke_type::LINE_TO:
+                        if (pen_down) {
+                            take(pen_x, pen_y);
+                            take(pen_x + cmd.dx, pen_y + cmd.dy);
+                        }
+                        pen_x += cmd.dx;
+                        pen_y += cmd.dy;
+                        break;
+                    case stroke_type::END:
+                        pen_down = false;
+                        break;
                 }
             }
+            if (min_x > max_x) {
+                break; // nothing drawn (a space): an advance, no box
+            }
 
-            result.width = static_cast<float>(max_x - min_x + 1) * scale;
-            result.height = static_cast<float>(max_y - min_y + 1) * scale;
+            // Strokes are one pixel wide: their ink starts at the scaled centre lines and reaches one pixel
+            // past them
+            result.bearing_x = static_cast<float>(min_x) * scale;
             result.bearing_y = static_cast<float>(-min_y) * scale;
+            result.width = static_cast<float>(max_x - min_x) * scale + 1.0f;
+            result.height = static_cast<float>(max_y - min_y) * scale + 1.0f;
             break;
         }
         case impl::kind::ttf: {
@@ -372,7 +397,20 @@ float font_source::native_size() const {
 // ---------------------------------------------------------------------------
 namespace {
 
-void draw_line_aa(void* target, float x0, float y0, float x1, float y1,
+// Every rasterizer writes through this: the target only ever sees pixels inside [0, width) x [0, height)
+inline void put_clipped(void* target, int x, int y, std::uint8_t alpha,
+                        void (*put_pixel)(void*, int, int, std::uint8_t),
+                        int width, int height) {
+    if (x >= 0 && x < width && y >= 0 && y < height) {
+        put_pixel(target, x, y, alpha);
+    }
+}
+
+// The line drawers take their end points relative to the pen and add the pen (whole pixels) to the pixels they
+// emit: a glyph's pixels are worked out the same wherever it is drawn, not with float rounding that depends on
+// how far from the target's origin it lies.
+
+void draw_line_aa(void* target, int origin_x, int origin_y, float x0, float y0, float x1, float y1,
                   void (*put_pixel)(void*, int, int, std::uint8_t),
                   int width, int height) {
     euler::point2f start{x0, y0};
@@ -381,20 +419,16 @@ void draw_line_aa(void* target, float x0, float y0, float x1, float y1,
     auto line = euler::dda::make_aa_line_iterator(start, end);
     while (line != euler::dda::aa_line_iterator<float>::end()) {
         auto pixel = *line;
-        int px = static_cast<int>(pixel.pos.x);
-        int py = static_cast<int>(pixel.pos.y);
-        if (px >= 0 && px < width && py >= 0 && py < height) {
-            std::uint8_t alpha = static_cast<std::uint8_t>(
-                std::clamp(pixel.coverage * 255.0f, 0.0f, 255.0f));
-            if (alpha > 0) {
-                put_pixel(target, px, py, alpha);
-            }
+        const auto alpha = static_cast<std::uint8_t>(std::lround(std::clamp(pixel.coverage, 0.0f, 1.0f) * 255.0f));
+        if (alpha > 0) {
+            put_clipped(target, origin_x + static_cast<int>(pixel.pos.x), origin_y + static_cast<int>(pixel.pos.y),
+                        alpha, put_pixel, width, height);
         }
         ++line;
     }
 }
 
-void draw_line_thick(void* target, float x0, float y0, float x1, float y1,
+void draw_line_thick(void* target, int origin_x, int origin_y, float x0, float y0, float x1, float y1,
                      float thickness,
                      void (*put_pixel)(void*, int, int, std::uint8_t),
                      int width, int height) {
@@ -404,11 +438,7 @@ void draw_line_thick(void* target, float x0, float y0, float x1, float y1,
     auto line = euler::dda::thick_line_iterator<float>(start, end, thickness);
     while (line != euler::dda::thick_line_iterator<float>::end()) {
         auto pixel = *line;
-        int px = pixel.pos.x;
-        int py = pixel.pos.y;
-        if (px >= 0 && px < width && py >= 0 && py < height) {
-            put_pixel(target, px, py, 255);
-        }
+        put_clipped(target, origin_x + pixel.pos.x, origin_y + pixel.pos.y, 255, put_pixel, width, height);
         ++line;
     }
 }
@@ -420,7 +450,8 @@ inline float apply_shear(float x, float y, float origin_y, float shear) {
 
 void rasterize_bitmap(const bitmap_font& font, const code_page* page, char32_t codepoint,
                       void* target, int x, int y,
-                      void (*put_pixel)(void*, int, int, std::uint8_t)) {
+                      void (*put_pixel)(void*, int, int, std::uint8_t),
+                      int width, int height) {
     const auto code = bitmap_code(font, page, codepoint);
     if (!code) return;
     const std::uint8_t ch = *code;
@@ -438,7 +469,7 @@ void rasterize_bitmap(const bitmap_font& font, const code_page* page, char32_t c
     for (std::uint16_t gy = 0; gy < glyph.height(); ++gy) {
         for (std::uint16_t gx = 0; gx < glyph.width(); ++gx) {
             if (glyph.pixel(gx, gy)) {
-                put_pixel(target, glyph_x + gx, glyph_y + gy, 255);
+                put_clipped(target, glyph_x + gx, glyph_y + gy, 255, put_pixel, width, height);
             }
         }
     }
@@ -454,12 +485,9 @@ void rasterize_vector(const vector_font& font, const code_page* page, char32_t c
     const auto& metrics = font.get_metrics();
     float scale = size / static_cast<float>(metrics.pixel_height);
 
-    float origin_x = static_cast<float>(x);
-    float origin_y = static_cast<float>(y);
-    (void)origin_x;
-
-    float pen_x = origin_x;
-    float pen_y = origin_y;
+    // Relative to the pen (see draw_line_aa)
+    float pen_x = 0.0f;
+    float pen_y = 0.0f;
     bool pen_down = true;
 
     for (const auto& cmd : glyph->strokes) {
@@ -474,7 +502,7 @@ void rasterize_vector(const vector_font& font, const code_page* page, char32_t c
                 float new_x = pen_x + static_cast<float>(cmd.dx) * scale;
                 float new_y = pen_y + static_cast<float>(cmd.dy) * scale;
                 if (pen_down) {
-                    draw_line_aa(target, pen_x, pen_y, new_x, new_y,
+                    draw_line_aa(target, x, y, pen_x, pen_y, new_x, new_y,
                                  put_pixel, width, height);
                 }
                 pen_x = new_x;
@@ -499,9 +527,6 @@ void rasterize_styled_vector(const vector_font& font, const code_page* page, cha
     const auto& metrics = font.get_metrics();
     float scale = size / static_cast<float>(metrics.pixel_height);
 
-    float origin_x = static_cast<float>(x);
-    float origin_y = static_cast<float>(y);
-
     float thickness = 1.0f;
     if (style.is_bold()) {
         int bold_strength = style.bold_strength;
@@ -513,8 +538,9 @@ void rasterize_styled_vector(const vector_font& font, const code_page* page, cha
 
     float shear = style.is_italic() ? style.italic_shear : 0.0f;
 
-    float pen_x = origin_x;
-    float pen_y = origin_y;
+    // Relative to the pen (see draw_line_aa); the shear pivots on the baseline, y = 0
+    float pen_x = 0.0f;
+    float pen_y = 0.0f;
     bool pen_down = true;
 
     for (const auto& cmd : glyph->strokes) {
@@ -529,16 +555,16 @@ void rasterize_styled_vector(const vector_font& font, const code_page* page, cha
                 float new_x = pen_x + static_cast<float>(cmd.dx) * scale;
                 float new_y = pen_y + static_cast<float>(cmd.dy) * scale;
                 if (pen_down) {
-                    float x0 = shear != 0.0f ? apply_shear(pen_x, pen_y, origin_y, shear) : pen_x;
+                    float x0 = shear != 0.0f ? apply_shear(pen_x, pen_y, 0.0f, shear) : pen_x;
                     float y0 = pen_y;
-                    float x1 = shear != 0.0f ? apply_shear(new_x, new_y, origin_y, shear) : new_x;
+                    float x1 = shear != 0.0f ? apply_shear(new_x, new_y, 0.0f, shear) : new_x;
                     float y1 = new_y;
 
                     if (thickness > 1.0f) {
-                        draw_line_thick(target, x0, y0, x1, y1, thickness,
+                        draw_line_thick(target, x, y, x0, y0, x1, y1, thickness,
                                         put_pixel, width, height);
                     } else {
-                        draw_line_aa(target, x0, y0, x1, y1,
+                        draw_line_aa(target, x, y, x0, y0, x1, y1,
                                      put_pixel, width, height);
                     }
                 }
@@ -554,29 +580,38 @@ void rasterize_styled_vector(const vector_font& font, const code_page* page, cha
 }
 
 #if defined(ONYX_FONT_HAS_LOADER_TTF)
-void rasterize_ttf(const freetype_font& rast, char32_t codepoint, float size,
-                   void* target, int x, int y,
-                   void (*put_pixel)(void*, int, int, std::uint8_t)) {
-    if (!rast.is_valid()) return;
+// A FreeType bitmap with its top-left at the pen plus its offset
+void put_ttf_bitmap(const ft_glyph_bitmap& bitmap, void* target, int x, int y,
+                    void (*put_pixel)(void*, int, int, std::uint8_t),
+                    int width, int height) {
+    const int glyph_x = x + bitmap.offset_x;
+    const int glyph_y = y + bitmap.offset_y;
 
-    auto bitmap = rast.rasterize(static_cast<std::uint32_t>(codepoint), size);
-    if (!bitmap) return;
-
-    int glyph_y = y + bitmap->offset_y;
-
-    for (int gy = 0; gy < bitmap->height; ++gy) {
-        for (int gx = 0; gx < bitmap->width; ++gx) {
-            std::uint8_t alpha = bitmap->bitmap[static_cast<std::size_t>(gy * bitmap->width + gx)];
+    for (int gy = 0; gy < bitmap.height; ++gy) {
+        for (int gx = 0; gx < bitmap.width; ++gx) {
+            std::uint8_t alpha = bitmap.bitmap[static_cast<std::size_t>(gy * bitmap.width + gx)];
             if (alpha > 0) {
-                put_pixel(target, x + gx, glyph_y + gy, alpha);
+                put_clipped(target, glyph_x + gx, glyph_y + gy, alpha, put_pixel, width, height);
             }
         }
+    }
+}
+
+void rasterize_ttf(const freetype_font& rast, char32_t codepoint, float size,
+                   void* target, int x, int y,
+                   void (*put_pixel)(void*, int, int, std::uint8_t),
+                   int width, int height) {
+    if (!rast.is_valid()) return;
+
+    if (auto bitmap = rast.rasterize(static_cast<std::uint32_t>(codepoint), size)) {
+        put_ttf_bitmap(*bitmap, target, x, y, put_pixel, width, height);
     }
 }
 
 void rasterize_styled_ttf(const freetype_font& rast, char32_t codepoint, float size,
                           void* target, int x, int y,
                           void (*put_pixel)(void*, int, int, std::uint8_t),
+                          int width, int height,
                           const render_style& style) {
     if (!rast.is_valid()) return;
 
@@ -584,21 +619,12 @@ void rasterize_styled_ttf(const freetype_font& rast, char32_t codepoint, float s
     ft_style.bold = style.is_bold();
     ft_style.italic = style.is_italic();
     ft_style.italic_skew = style.italic_shear;
-    ft_style.bold_strength = style.bold_strength;
+    // The automatic strength is render_style's (as for vector fonts and text_rasterizer's measurements),
+    // not FreeType's own
+    ft_style.bold_strength = style.bold_strength > 0 ? style.bold_strength : calc_bold_strength(size);
 
-    auto bitmap = rast.rasterize_styled(
-        static_cast<std::uint32_t>(codepoint), size, ft_style);
-    if (!bitmap) return;
-
-    int glyph_y = y + bitmap->offset_y;
-
-    for (int gy = 0; gy < bitmap->height; ++gy) {
-        for (int gx = 0; gx < bitmap->width; ++gx) {
-            std::uint8_t alpha = bitmap->bitmap[static_cast<std::size_t>(gy * bitmap->width + gx)];
-            if (alpha > 0) {
-                put_pixel(target, x + gx, glyph_y + gy, alpha);
-            }
-        }
+    if (auto bitmap = rast.rasterize_styled(static_cast<std::uint32_t>(codepoint), size, ft_style)) {
+        put_ttf_bitmap(*bitmap, target, x, y, put_pixel, width, height);
     }
 }
 #endif  // ONYX_FONT_HAS_LOADER_TTF
@@ -611,7 +637,7 @@ void font_source::rasterize_dispatch(char32_t codepoint, float size,
                                      int width, int height) const {
     switch (m_impl->k) {
         case impl::kind::bitmap:
-            rasterize_bitmap(*m_impl->bm, page(), codepoint, target, x, y, put_pixel);
+            rasterize_bitmap(*m_impl->bm, page(), codepoint, target, x, y, put_pixel, width, height);
             return;
         case impl::kind::vector:
             rasterize_vector(*m_impl->vec, page(), codepoint, size,
@@ -620,7 +646,7 @@ void font_source::rasterize_dispatch(char32_t codepoint, float size,
         case impl::kind::ttf:
 #if defined(ONYX_FONT_HAS_LOADER_TTF)
             rasterize_ttf(*m_impl->rasterizer, codepoint, size,
-                          target, x, y, put_pixel);
+                          target, x, y, put_pixel, width, height);
 #endif
             return;
         case impl::kind::none:
@@ -636,7 +662,7 @@ void font_source::rasterize_styled_dispatch(char32_t codepoint, float size,
     switch (m_impl->k) {
         case impl::kind::bitmap:
             // Bitmap fonts ignore styling.
-            rasterize_bitmap(*m_impl->bm, page(), codepoint, target, x, y, put_pixel);
+            rasterize_bitmap(*m_impl->bm, page(), codepoint, target, x, y, put_pixel, width, height);
             return;
         case impl::kind::vector:
             if (style.needs_glyph_transform()) {
@@ -652,10 +678,10 @@ void font_source::rasterize_styled_dispatch(char32_t codepoint, float size,
 #if defined(ONYX_FONT_HAS_LOADER_TTF)
             if (style.needs_glyph_transform()) {
                 rasterize_styled_ttf(*m_impl->rasterizer, codepoint, size,
-                                     target, x, y, put_pixel, style);
+                                     target, x, y, put_pixel, width, height, style);
             } else {
                 rasterize_ttf(*m_impl->rasterizer, codepoint, size,
-                              target, x, y, put_pixel);
+                              target, x, y, put_pixel, width, height);
             }
 #endif
             return;

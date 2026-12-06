@@ -104,16 +104,33 @@ namespace onyx_font {
         [[nodiscard]] bool has_glyph(char32_t codepoint) const;
         [[nodiscard]] char32_t default_char() const;
         [[nodiscard]] scaled_metrics get_scaled_metrics(float size) const;
+
+        /// The glyph's advance and the box its unstyled pixels cover, relative to the pen on the baseline (a
+        /// glyph that draws nothing, like a space, has an advance and an empty box). TTF sizes are pixels per
+        /// em; a TrueType face that asks for whole pixels per em is measured, as it is drawn, at the rounded size.
         [[nodiscard]] glyph_metrics get_glyph_metrics(char32_t codepoint, float size) const;
         [[nodiscard]] float get_kerning(char32_t first, char32_t second, float size) const;
 
         /// Native pixel height for bitmap fonts; 0 for scalable fonts.
         [[nodiscard]] float native_size() const;
 
+        /**
+         * @brief Draw a glyph with the pen at (@p x, @p y), @p y on the baseline.
+         *
+         * Every kind of font puts the glyph's pixels where they belong relative to the pen, bearing included
+         * (get_glyph_metrics describes that box), and the same pixels wherever the pen is. Only pixels inside
+         * [0, target.width()) x [0, target.height()) reach the target.
+         */
         template<raster_target Target>
         void rasterize_glyph(char32_t codepoint, float size,
                              Target& target, int x, int y) const;
 
+        /**
+         * @brief rasterize_glyph() with synthetic bold / italic (bitmap fonts draw unstyled).
+         *
+         * Bold grows stems by @c style.bold_strength pixels, or by calc_bold_strength(@p size) when it is 0,
+         * for vector and TTF fonts alike; italic shears around the baseline.
+         */
         template<raster_target Target>
         void rasterize_styled_glyph(char32_t codepoint, float size,
                                     Target& target, int x, int y,
