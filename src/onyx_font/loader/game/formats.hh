@@ -44,4 +44,22 @@ namespace onyx_font::internal::game {
     bitmap_font load_ww_bitfont_unicode(std::span<const std::uint8_t> data);
     bool sniff_d2k(std::span<const std::uint8_t> data) noexcept;
     bitmap_font load_d2k(std::span<const std::uint8_t> data);
+
+    // Dynamix (dynamix.cc)
+    bool sniff_dyn_v1a(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_dyn_v1a(std::span<const std::uint8_t> data);
+    bool sniff_dyn_v1b(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_dyn_v1b(std::span<const std::uint8_t> data);
+    bool sniff_dyn_v2(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_dyn_v2(std::span<const std::uint8_t> data);
+    bool sniff_dyn_v3(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_dyn_v3(std::span<const std::uint8_t> data);
+    bool sniff_dyn_v4(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_dyn_v4(std::span<const std::uint8_t> data);
+    bool sniff_dyn_v5(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_dyn_v5(std::span<const std::uint8_t> data);
+    bool sniff_dyn_v6(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_dyn_v6(std::span<const std::uint8_t> data);
+    bool sniff_dyn_sq5(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_dyn_sq5(std::span<const std::uint8_t> data);
 }

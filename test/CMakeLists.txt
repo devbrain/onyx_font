@@ -38,6 +38,8 @@ add_executable(onyxfont_unittest
     # Game fonts (Westwood Font Editor's formats)
     game_font_writers.hh
     test_game_fonts_westwood.cc
+    game_font_writers_dynamix.hh
+    test_game_fonts_dynamix.cc
 )
 
 target_link_libraries(onyxfont_unittest

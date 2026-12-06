@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <optional>
 #include <span>
 #include <string>
@@ -80,6 +81,17 @@ namespace onyx_font::internal::game {
         std::span<const std::uint8_t> m_data;
         std::string_view m_format;
     };
+
+    /// A layout check run as a sniff: whether it accepts the data
+    template<typename Check>
+    [[nodiscard]] bool accepts(std::span<const std::uint8_t> data, Check&& check) noexcept {
+        try {
+            check(data);
+            return true;
+        } catch (const std::exception&) {
+            return false;
+        }
+    }
 
     /// One glyph: width x height palette indices, y_offset rows below the top of the cell.
     struct game_glyph {

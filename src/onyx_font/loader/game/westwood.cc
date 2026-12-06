@@ -10,21 +10,9 @@
 
 #include <algorithm>
 #include <array>
-#include <exception>
 
 namespace onyx_font::internal::game {
     namespace {
-        // A layout check run as a sniff: whether it accepts the data
-        template<typename Check>
-        bool accepts(std::span<const std::uint8_t> data, Check&& check) noexcept {
-            try {
-                check(data);
-                return true;
-            } catch (const std::exception&) {
-                return false;
-            }
-        }
-
         // =====================================================================
         // WWFont v1: 128 glyphs of 8x8, 1 bit, nothing else (Wargame Construction Set, DragonStrike)
         // =====================================================================
