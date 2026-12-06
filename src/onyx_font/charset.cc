@@ -63,6 +63,7 @@ namespace onyx_font {
         }
         switch (set) {
             case charset::latin1:
+            case charset::unicode:
                 break;
             case charset::cp437:
                 if (auto code = find(k_cp437_high, codepoint, 0x80)) {
@@ -93,6 +94,7 @@ namespace onyx_font {
         }
         switch (set) {
             case charset::latin1:
+            case charset::unicode:
                 break;
             case charset::cp437:
                 return k_cp437_high[code - 0x80u];

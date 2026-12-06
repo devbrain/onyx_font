@@ -541,3 +541,89 @@ TEST_SUITE("font_source") {
         }
     }
 }
+
+// --------------------------------------------------------------------------------
+// Bitmap fonts keyed by code point, and multi-bit glyphs
+// --------------------------------------------------------------------------------
+
+namespace {
+    // A 2x2 glyph of the values given (row by row), at depth 8 with transparent 0xFE
+    void add_values(bitmap_builder& builder, std::initializer_list <std::uint8_t> values) {
+        auto w = builder.reserve_glyph(2, 2);
+        auto it = values.begin();
+        for (std::uint16_t y = 0; y < 2; ++y) {
+            for (std::uint16_t x = 0; x < 2; ++x) {
+                w.set_value(x, y, *it++);
+            }
+        }
+    }
+
+    font_metrics two_pixel_metrics() {
+        font_metrics m;
+        m.ascent = 2;
+        m.pixel_height = 2;
+        m.avg_width = 2;
+        m.max_width = 2;
+        return m;
+    }
+
+    std::vector <glyph_spacing> two_wide(std::size_t n) {
+        return std::vector <glyph_spacing>(n, glyph_spacing{std::nullopt, 2, std::nullopt});
+    }
+}
+
+TEST_SUITE("font_source bitmap codes") {
+    TEST_CASE("a font keyed by code point finds glyphs by the code point itself") {
+        bitmap_builder builder(bit_order::msb_first, 8, 0xFE);
+        add_values(builder, {1, 1, 1, 1});    // glyph 0: '?'
+        add_values(builder, {2, 0xFE, 0xFE, 2}); // glyph 1: U+4E00 and U+4E8C
+        const bitmap_font font("cjk", {{'?', 0}, {0x4E00, 1}, {0x4E8C, 1}}, '?', ' ', two_pixel_metrics(),
+                               two_wide(2), std::move(builder).build());
+        auto source = font_source::from_bitmap(font);
+
+        CHECK(source.has_glyph(U'一'));
+        CHECK(source.has_glyph(U'二'));
+        CHECK_FALSE(source.has_glyph(U'丁'));
+        CHECK(source.default_char() == U'?');
+        CHECK(source.get_glyph_metrics(U'一', 2.0f).advance_x == doctest::Approx(2.0f));
+
+        std::uint8_t pixels[4] = {};
+        grayscale_target target(pixels, 2, 2);
+        source.rasterize_glyph(U'二', 2.0f, target, 0, 2);
+        CHECK(std::vector <std::uint8_t>(pixels, pixels + 4) == std::vector <std::uint8_t>{255, 0, 0, 255});
+
+        // A missing code point draws the default glyph
+        std::fill(std::begin(pixels), std::end(pixels), std::uint8_t{0});
+        source.rasterize_glyph(U'丁', 2.0f, target, 0, 2);
+        CHECK(std::vector <std::uint8_t>(pixels, pixels + 4) == std::vector <std::uint8_t>{255, 255, 255, 255});
+    }
+
+    TEST_CASE("a caller's code page does not apply to a font keyed by code point") {
+        bitmap_builder builder;
+        (void)builder.add_glyph_from_fn(2, 2, [](std::uint16_t, std::uint16_t) { return true; });
+        const bitmap_font font("one", {{U'Ж', 0}}, U'Ж', ' ', two_pixel_metrics(), two_wide(1),
+                               std::move(builder).build());
+        auto source = font_source::from_bitmap(font);
+        code_page page;
+        page.high[0x46] = U'Ж'; // byte 0xC6 shows Zhe
+        source.set_code_page(page);
+        CHECK(source.has_glyph(U'Ж'));
+        CHECK(source.default_char() == U'Ж');
+    }
+
+    TEST_CASE("every value but the transparent one draws as ink") {
+        bitmap_builder builder(bit_order::lsb_first, 4, 0);
+        auto w = builder.reserve_glyph(2, 2);
+        w.set_value(0, 0, 15);
+        w.set_value(1, 0, 1);
+        w.set_value(1, 1, 8);
+        const bitmap_font font("four", 'A', 'A', 'A', ' ', two_pixel_metrics(), two_wide(1),
+                               std::move(builder).build());
+        auto source = font_source::from_bitmap(font);
+
+        std::uint8_t pixels[4] = {};
+        grayscale_target target(pixels, 2, 2);
+        source.rasterize_glyph('A', 2.0f, target, 0, 2);
+        CHECK(std::vector <std::uint8_t>(pixels, pixels + 4) == std::vector <std::uint8_t>{255, 255, 0, 255});
+    }
+}

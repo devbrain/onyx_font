@@ -3,8 +3,9 @@
  * @brief Bitmap (raster) font representation and rendering support.
  *
  * This file provides the bitmap_font class for working with fixed-size
- * raster fonts. These fonts store glyphs as 1-bit per pixel bitmaps,
- * suitable for retro-style graphics, terminal emulators, and embedded systems.
+ * raster fonts. Most store glyphs as 1-bit per pixel bitmaps, suitable for
+ * retro-style graphics, terminal emulators, and embedded systems; game fonts
+ * may store 2-, 4- or 8-bit palette indices (see bitmap_view::value).
  *
  * @section coord_system Coordinate System
  *
@@ -56,7 +57,8 @@
  * int pen_x = start_x;
  * int pen_y = start_y;  // Top of text line
  *
- * for (char ch : text) {
+ * for (unsigned char byte : text) {
+ *     char32_t ch = byte;  // a glyph code: a byte in the font's charset
  *     if (!font.has_glyph(ch)) {
  *         ch = font.get_default_char();
  *     }
@@ -119,6 +121,18 @@ namespace onyx_font {
 
     struct font_converter;
     struct font_factory;
+
+    /**
+     * @brief One entry of a bitmap font's code map: the glyph a code shows.
+     *
+     * @see bitmap_font::get_codes()
+     */
+    struct ONYX_FONT_EXPORT code_glyph {
+        char32_t code = 0;        ///< Glyph code (a byte in the charset, a code point for charset::unicode)
+        std::uint32_t glyph = 0;  ///< Glyph index (see bitmap_font::get_glyph_at)
+
+        friend bool operator==(const code_glyph&, const code_glyph&) = default;
+    };
 
     /**
      * @brief Font-level metrics for text layout and rendering.
@@ -228,8 +242,18 @@ namespace onyx_font {
     /**
      * @brief Bitmap font containing raster glyph data.
      *
-     * A bitmap font stores characters as fixed-size raster images (1-bit per pixel).
-     * Each glyph is stored as a packed bitmap where pixels are represented as bits.
+     * A bitmap font stores characters as fixed-size raster images, usually
+     * 1 bit per pixel; game fonts may store 2-, 4- or 8-bit palette indices
+     * with one transparent value (see get_bits_per_pixel, get_transparent).
+     *
+     * @section codes Glyph Codes
+     *
+     * A glyph code is a byte in the font's charset, or a Unicode code point
+     * for charset::unicode. Most fonts have one glyph per code from
+     * get_first_char() to get_last_char(). Fonts built with a code map (more
+     * than 256 codes, or codes sharing glyphs) have glyphs for the codes in
+     * the map only; get_codes() lists the codes of any font with their glyph
+     * indices, and get_glyph_at()/get_spacing_at() read a glyph by index.
      *
      * Bitmap fonts are:
      * - Fast to render (simple bit operations)
@@ -290,27 +314,56 @@ namespace onyx_font {
          * @brief Construct a bitmap font from components.
          *
          * Public constructor for use by custom font decoders and loaders
-         * that need to build bitmap_font objects from parsed data.
+         * that need to build bitmap_font objects from parsed data. The font
+         * has one glyph per code from first_char to last_char.
          *
          * @param name Font display name
          * @param first_char First character code in the font
-         * @param last_char Last character code in the font
+         * @param last_char Last character code in the font (above 0xFF for charset::unicode only)
          * @param default_char Fallback character for missing glyphs
          * @param break_char Word break character (typically space)
          * @param metrics Font-level metrics (height, ascent, etc.)
          * @param spacing Per-glyph ABC spacing (size must be last_char - first_char + 1)
          * @param storage Glyph bitmap storage (must contain same number of glyphs as spacing)
          * @param encoding Character set of the glyph codes
+         * @throws std::runtime_error if the sizes do not match or the codes do not fit the charset
          */
         bitmap_font(std::string name,
-                    uint8_t first_char,
-                    uint8_t last_char,
-                    uint8_t default_char,
-                    uint8_t break_char,
+                    char32_t first_char,
+                    char32_t last_char,
+                    char32_t default_char,
+                    char32_t break_char,
                     font_metrics metrics,
                     std::vector<glyph_spacing> spacing,
                     bitmap_storage storage,
                     charset encoding = charset::latin1);
+
+        /**
+         * @brief Construct a bitmap font whose codes are given by a code map.
+         *
+         * For fonts with more than 256 codes, gaps in their codes, or codes
+         * sharing a glyph (Red Alert 2's Unicode BitFont maps code points to
+         * a few thousand glyphs). Only the codes in the map have glyphs.
+         *
+         * @param name Font display name
+         * @param codes Each code and its glyph index; codes unique, in any order, at least one
+         * @param default_char Fallback character for missing glyphs
+         * @param break_char Word break character (typically space)
+         * @param metrics Font-level metrics (height, ascent, etc.)
+         * @param spacing Per-glyph ABC spacing, one per glyph in storage
+         * @param storage Glyph bitmap storage
+         * @param encoding Character set of the glyph codes (codes above 0xFF need charset::unicode)
+         * @throws std::runtime_error if a code repeats, a glyph index is out of range,
+         *         the sizes do not match or the codes do not fit the charset
+         */
+        bitmap_font(std::string name,
+                    std::vector<code_glyph> codes,
+                    char32_t default_char,
+                    char32_t break_char,
+                    font_metrics metrics,
+                    std::vector<glyph_spacing> spacing,
+                    bitmap_storage storage,
+                    charset encoding = charset::unicode);
 
         /**
          * @brief Get the font's display name.
@@ -320,15 +373,15 @@ namespace onyx_font {
 
         /**
          * @brief Get the first character code in the font.
-         * @return First valid character code (typically 0 or 32)
+         * @return First valid character code (typically 0 or 32); the lowest code of a code map
          */
-        [[nodiscard]] uint8_t get_first_char() const;
+        [[nodiscard]] char32_t get_first_char() const;
 
         /**
          * @brief Get the last character code in the font.
-         * @return Last valid character code (typically 255)
+         * @return Last valid character code (typically 255); the highest code of a code map
          */
-        [[nodiscard]] uint8_t get_last_char() const;
+        [[nodiscard]] char32_t get_last_char() const;
 
         /**
          * @brief Get the default character for missing glyphs.
@@ -338,13 +391,13 @@ namespace onyx_font {
          *
          * @return Default character code (typically '?' or a box glyph)
          */
-        [[nodiscard]] uint8_t get_default_char() const;
+        [[nodiscard]] char32_t get_default_char() const;
 
         /**
          * @brief Get the word break character.
          * @return Break character code (typically space, 0x20)
          */
-        [[nodiscard]] uint8_t get_break_char() const;
+        [[nodiscard]] char32_t get_break_char() const;
 
         /**
          * @brief Get the character set of the glyph codes.
@@ -352,9 +405,41 @@ namespace onyx_font {
          * font_source uses it to find the glyph of a Unicode code point
          * (see encode_char).
          *
-         * @return CP437 for the BIOS fonts, the file's charset for Windows fonts, else latin1
+         * @return CP437 for the BIOS fonts, the file's charset for Windows fonts,
+         *         unicode for fonts keyed by code point, else latin1
          */
         [[nodiscard]] charset get_charset() const;
+
+        /**
+         * @brief Bits per pixel of the glyphs: 1, or 2, 4, 8 for palette-index fonts.
+         */
+        [[nodiscard]] std::uint8_t get_bits_per_pixel() const;
+
+        /**
+         * @brief The pixel value that is not drawn (see bitmap_view::value).
+         */
+        [[nodiscard]] std::uint8_t get_transparent() const;
+
+        /**
+         * @brief Whether the font has a glyph for a code.
+         */
+        [[nodiscard]] bool has_glyph(char32_t ch) const;
+
+        /**
+         * @brief The index of the glyph a code shows.
+         * @return The glyph index (see get_glyph_at), or nullopt if the font has no glyph for the code
+         */
+        [[nodiscard]] std::optional<std::size_t> find_glyph(char32_t ch) const;
+
+        /**
+         * @brief The number of glyphs (codes sharing a glyph count it once).
+         */
+        [[nodiscard]] std::size_t glyph_count() const;
+
+        /**
+         * @brief Every code of the font with its glyph index, ascending by code.
+         */
+        [[nodiscard]] std::vector<code_glyph> get_codes() const;
 
         /**
          * @brief Get font-level metrics.
@@ -370,13 +455,19 @@ namespace onyx_font {
          * @brief Get spacing information for a character.
          *
          * Returns the ABC spacing values for positioning the character.
-         * If the character is outside the font's range, returns spacing
-         * for the default character.
          *
          * @param ch Character code
          * @return Reference to glyph spacing data
+         * @throws std::out_of_range if the font has no glyph for the code
          */
-        [[nodiscard]] const glyph_spacing& get_spacing(uint8_t ch) const;
+        [[nodiscard]] const glyph_spacing& get_spacing(char32_t ch) const;
+
+        /**
+         * @brief Spacing of a glyph by index.
+         * @param glyph Glyph index, below glyph_count()
+         * @throws std::out_of_range if the index is out of range
+         */
+        [[nodiscard]] const glyph_spacing& get_spacing_at(std::size_t glyph) const;
 
         /**
          * @brief Get the bitmap view for a character's glyph.
@@ -384,26 +475,32 @@ namespace onyx_font {
          * Returns a view into the glyph's bitmap data. The view provides
          * access to individual pixels and row data.
          *
-         * If the character is outside the font's range, returns the
-         * glyph for the default character.
-         *
          * @param ch Character code
          * @return Bitmap view for accessing glyph pixels
+         * @throws std::out_of_range if the font has no glyph for the code
          *
          * @see bitmap_view For pixel access methods
          */
-        [[nodiscard]] bitmap_view get_glyph(uint8_t ch) const;
+        [[nodiscard]] bitmap_view get_glyph(char32_t ch) const;
+
+        /**
+         * @brief Bitmap of a glyph by index.
+         * @param glyph Glyph index, below glyph_count()
+         * @throws std::out_of_range if the index is out of range
+         */
+        [[nodiscard]] bitmap_view get_glyph_at(std::size_t glyph) const;
 
     private:
         std::string m_name;              ///< Font display name
-        uint8_t m_first_char{};          ///< First character in font
-        uint8_t m_last_char{};           ///< Last character in font
-        uint8_t m_default_char{};        ///< Fallback character
-        uint8_t m_break_char{};          ///< Word break character
+        char32_t m_first_char{};         ///< First character in font
+        char32_t m_last_char{};          ///< Last character in font
+        char32_t m_default_char{};       ///< Fallback character
+        char32_t m_break_char{};         ///< Word break character
         charset m_charset = charset::latin1; ///< Character set of the glyph codes
 
         font_metrics m_metrics;          ///< Font-level metrics
         std::vector<glyph_spacing> m_spacing;  ///< Per-glyph spacing
         bitmap_storage m_storage;        ///< Glyph bitmap storage
+        std::vector<code_glyph> m_codes; ///< Code map, ascending by code; empty: glyph i shows first_char + i
     };
 }

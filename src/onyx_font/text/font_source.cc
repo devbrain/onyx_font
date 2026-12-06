@@ -154,17 +154,22 @@ std::optional<std::uint8_t> encode(charset set, const code_page* page, char32_t 
     return page ? encode_char(*page, codepoint) : encode_char(set, codepoint);
 }
 
+// The glyph code of a code point in a bitmap font: the code point itself in a font keyed by code point,
+// else its byte (see encode); nullopt if the character set has no such character.
+std::optional<char32_t> bitmap_code_of(const bitmap_font& font, const code_page* page, char32_t codepoint) {
+    if (font.get_charset() == charset::unicode) return codepoint;
+    if (const auto ch = encode(font.get_charset(), page, codepoint)) return *ch;
+    return std::nullopt;
+}
+
 // The glyph code to draw for a code point: its own if the font has it, else
 // the font's default character; nullopt if the character set has no such
 // character, or neither code is in the font.
-std::optional<std::uint8_t> bitmap_code(const bitmap_font& font, const code_page* page, char32_t codepoint) {
-    const auto ch = encode(font.get_charset(), page, codepoint);
+std::optional<char32_t> bitmap_code(const bitmap_font& font, const code_page* page, char32_t codepoint) {
+    const auto ch = bitmap_code_of(font, page, codepoint);
     if (!ch) return std::nullopt;
-    const auto in_font = [&font](std::uint8_t c) {
-        return c >= font.get_first_char() && c <= font.get_last_char();
-    };
-    if (in_font(*ch)) return ch;
-    if (in_font(font.get_default_char())) return font.get_default_char();
+    if (font.has_glyph(*ch)) return ch;
+    if (font.has_glyph(font.get_default_char())) return font.get_default_char();
     return std::nullopt;
 }
 
@@ -185,8 +190,8 @@ bool font_source::has_glyph(char32_t codepoint) const {
     switch (m_impl->k) {
         case impl::kind::bitmap: {
             const auto& font = *m_impl->bm;
-            const auto ch = encode(font.get_charset(), page(), codepoint);
-            return ch && *ch >= font.get_first_char() && *ch <= font.get_last_char();
+            const auto ch = bitmap_code_of(font, page(), codepoint);
+            return ch && font.has_glyph(*ch);
         }
         case impl::kind::vector: {
             const auto ch = encode(m_impl->vec->get_charset(), page(), codepoint);
@@ -206,9 +211,13 @@ bool font_source::has_glyph(char32_t codepoint) const {
 
 char32_t font_source::default_char() const {
     switch (m_impl->k) {
-        case impl::kind::bitmap:
-            return m_impl->page ? decode_char(*m_impl->page, m_impl->bm->get_default_char())
-                                : decode_char(m_impl->bm->get_charset(), m_impl->bm->get_default_char());
+        case impl::kind::bitmap: {
+            const auto& font = *m_impl->bm;
+            if (font.get_charset() == charset::unicode) return font.get_default_char();
+            // The default of an 8-bit font is a byte (bitmap_font checks)
+            const auto code = static_cast<std::uint8_t>(font.get_default_char());
+            return m_impl->page ? decode_char(*m_impl->page, code) : decode_char(font.get_charset(), code);
+        }
         case impl::kind::vector:
             return m_impl->page ? decode_char(*m_impl->page, m_impl->vec->get_default_char())
                                 : decode_char(m_impl->vec->get_charset(), m_impl->vec->get_default_char());
@@ -264,7 +273,7 @@ glyph_metrics font_source::get_glyph_metrics(char32_t codepoint, float size) con
             const auto& font = *m_impl->bm;
             const auto code = bitmap_code(font, page(), codepoint);
             if (!code) return result;
-            const std::uint8_t ch = *code;
+            const char32_t ch = *code;
 
             const auto& spacing = font.get_spacing(ch);
             bitmap_view glyph = font.get_glyph(ch);
@@ -454,7 +463,7 @@ void rasterize_bitmap(const bitmap_font& font, const code_page* page, char32_t c
                       int width, int height) {
     const auto code = bitmap_code(font, page, codepoint);
     if (!code) return;
-    const std::uint8_t ch = *code;
+    const char32_t ch = *code;
 
     const auto& spacing = font.get_spacing(ch);
     bitmap_view glyph = font.get_glyph(ch);

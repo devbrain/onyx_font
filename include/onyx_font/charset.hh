@@ -26,9 +26,9 @@
 namespace onyx_font {
 
     /**
-     * @brief The character set of an 8-bit font.
+     * @brief The character set of a font's glyph codes.
      *
-     * In all of them bytes 0x00-0x7F are ASCII.
+     * The 8-bit ones (all but unicode) have ASCII in bytes 0x00-0x7F.
      */
     enum class charset : std::uint8_t {
         /**
@@ -56,7 +56,17 @@ namespace onyx_font {
          * and others. The five unassigned bytes there map to the C1 control
          * code points of the same value.
          */
-        cp1252
+        cp1252,
+
+        /**
+         * @brief Glyph codes are Unicode code points (bitmap fonts with more than 256 codes).
+         *
+         * A bitmap font keyed by code point, such as Red Alert 2's Unicode
+         * BitFont, finds its glyphs by the code point itself; a caller's
+         * `code_page` does not apply to it. As a byte charset (encode_char,
+         * decode_char) it is latin1: bytes are code points U+0000-U+00FF.
+         */
+        unicode
     };
 
     /**
