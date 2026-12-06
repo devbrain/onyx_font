@@ -238,13 +238,28 @@ namespace onyx_font {
         [[nodiscard]] text_extents measure_text(std::string_view text) const;
 
         /**
-         * @brief Measure text with maximum width (for wrapping calculation).
+         * @brief Break text into the lines word wrapping at @p max_width makes.
          *
-         * Calculates the dimensions if the text were word-wrapped
-         * at the specified maximum width.
+         * A newline ends a line (two in a row make an empty line, and the text after the last one is a line,
+         * empty or not). A line that would grow past @p max_width breaks at its last run of spaces, the word
+         * after it moving to the next line; a word wider than a whole line breaks between its characters.
+         * Spaces where a line breaks belong to neither line, and the trailing spaces of every line are left
+         * out. Widths count kerning, as measure_text does. text_renderer::draw_wrapped draws these lines.
          *
          * @param text UTF-8 encoded text
-         * @param max_width Maximum line width
+         * @param max_width Maximum line width; 0 or less breaks only at newlines
+         * @return The lines, as views into @p text; none for empty text
+         */
+        [[nodiscard]] std::vector<std::string_view> wrap_lines(std::string_view text, float max_width) const;
+
+        /**
+         * @brief Measure text word-wrapped at @p max_width.
+         *
+         * The lines are wrap_lines(): the width is the widest one's (measure_text), the height their count
+         * times line_height().
+         *
+         * @param text UTF-8 encoded text
+         * @param max_width Maximum line width; 0 or less breaks only at newlines
          * @return Extents of wrapped text
          */
         [[nodiscard]] text_extents measure_wrapped(std::string_view text, float max_width) const;

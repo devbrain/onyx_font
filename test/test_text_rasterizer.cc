@@ -9,7 +9,12 @@
 #include <onyx_font/text/raster_target.hh>
 #include <onyx_font/font_factory.hh>
 #include "test_data.hh"
+
+#include <algorithm>
 #include <cmath>
+#include <string>
+#include <string_view>
+#include <vector>
 
 using namespace onyx_font;
 using namespace onyx_font::test;
@@ -546,5 +551,68 @@ TEST_SUITE("text_rasterizer") {
         int total_pixels = 0;
         for (auto p : buf) if (p > 0) total_pixels++;
         CHECK(total_pixels > 0);
+    }
+
+    TEST_CASE("wrap_lines: newlines end lines, and are not part of them") {
+        auto data = test_data::load_fon_helva();
+        auto font = font_factory::load_bitmap(data, 0);
+        text_rasterizer raster(font_source::from_bitmap(font));
+        using lines = std::vector<std::string_view>;
+        CHECK(raster.wrap_lines("Hello\nWorld", 0.0f) == lines{"Hello", "World"});
+        CHECK(raster.wrap_lines("A\n\nB", 0.0f) == lines{"A", "", "B"});       // an empty line is a line
+        CHECK(raster.wrap_lines("Hello\n", 0.0f) == lines{"Hello", ""});        // so is the text after the last newline
+        CHECK(raster.wrap_lines("Hi  \n  there ", 0.0f) == lines{"Hi", "  there"}); // trailing spaces left out
+        CHECK(raster.wrap_lines("", 100.0f).empty());
+    }
+
+    TEST_CASE("wrap_lines: at the last run of spaces that fits, else inside a word") {
+        auto data = test_data::load_fon_helva();
+        auto font = font_factory::load_bitmap(data, 0);
+        text_rasterizer raster(font_source::from_bitmap(font));
+        using lines = std::vector<std::string_view>;
+
+        const float hello_world = raster.measure_text("Hello World").width;
+        CHECK(raster.wrap_lines("Hello World", hello_world) == lines{"Hello World"});
+        CHECK(raster.wrap_lines("Hello World", hello_world - 1.0f) == lines{"Hello", "World"});
+        CHECK(raster.wrap_lines("Hello    World", hello_world - 1.0f) == lines{"Hello", "World"});
+        CHECK(raster.wrap_lines("a b c d", raster.measure_text("a b").width) == lines{"a b", "c d"});
+
+        // A word wider than a line breaks between characters; no line is wider than asked, nothing is lost
+        const std::string_view word = "Supercalifragilistic";
+        const float narrow = raster.measure_text("Super").width;
+        const auto pieces = raster.wrap_lines(word, narrow);
+        CHECK(pieces.size() > 2);
+        std::string joined;
+        for (const auto piece : pieces) {
+            CHECK(raster.measure_text(piece).width <= narrow);
+            CHECK(!piece.empty());
+            joined += piece;
+        }
+        CHECK(joined == word);
+
+        // A moved word wider than a line breaks again on its new line
+        const auto moved = raster.wrap_lines("Hi Supercalifragilistic", narrow);
+        REQUIRE(moved.size() > 2);
+        CHECK(moved[0] == "Hi");
+        for (const auto piece : moved) {
+            CHECK(raster.measure_text(piece).width <= narrow);
+        }
+    }
+
+    TEST_CASE("measure_wrapped measures wrap_lines' lines") {
+        auto data = test_data::load_fon_helva();
+        auto font = font_factory::load_bitmap(data, 0);
+        text_rasterizer raster(font_source::from_bitmap(font));
+        const std::string_view text = "The quick brown fox\njumps over the lazy dog";
+        const float max_width = raster.measure_text("The quick brown").width;
+        const auto lines = raster.wrap_lines(text, max_width);
+        REQUIRE(lines.size() == 4);
+        float widest = 0.0f;
+        for (const auto line : lines) {
+            widest = std::max(widest, raster.measure_text(line).width);
+        }
+        const auto extents = raster.measure_wrapped(text, max_width);
+        CHECK(extents.width == doctest::Approx(widest));
+        CHECK(extents.height == doctest::Approx(4.0f * raster.line_height()));
     }
 }

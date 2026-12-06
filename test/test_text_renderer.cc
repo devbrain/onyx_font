@@ -9,6 +9,7 @@
 #include <onyx_font/font_factory.hh>
 #include "test_data.hh"
 #include <set>
+#include <vector>
 #include <tuple>
 
 using namespace onyx_font;
@@ -188,10 +189,10 @@ TEST_SUITE("text_renderer") {
         glyph_cache<memory_atlas> cache(std::move(source), 12.0f);
         text_renderer renderer(cache);
 
-        std::set<float> y_positions;
-
+        // Where each glyph's picture is drawn (a picture holds the glyph's ink, so tops differ within a line)
+        std::vector<float> tops;
         auto blit = [&](const memory_atlas&, glyph_rect, float, float y) {
-            y_positions.insert(y);
+            tops.push_back(y);
         };
 
         // Wide box but text has newline
@@ -200,7 +201,15 @@ TEST_SUITE("text_renderer") {
                                            text_align::left, blit);
 
         CHECK(lines == 2);
-        CHECK(y_positions.size() == 2);
+        // Each line's glyphs inside its own band of the box
+        const float line_h = cache.line_height();
+        REQUIRE(tops.size() == 10);
+        for (std::size_t i = 0; i < tops.size(); ++i) {
+            CAPTURE(i);
+            const float band = i < 5 ? 0.0f : line_h;
+            CHECK(tops[i] >= band);
+            CHECK(tops[i] < band + line_h);
+        }
     }
 
     TEST_CASE("measure") {

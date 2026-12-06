@@ -220,7 +220,7 @@ namespace onyx_font {
                          text_align align, BlitFn&& blit) {
             if (text.empty()) return 0;
 
-            auto lines = wrap_lines(text, box.w);
+            const auto lines = m_cache->rasterizer().wrap_lines(text, box.w);
             float line_h = m_cache->line_height();
             float current_y = box.y;
             int lines_drawn = 0;
@@ -299,7 +299,8 @@ namespace onyx_font {
         }
 
         /**
-         * @brief Measure wrapped text.
+         * @brief Measure wrapped text: the lines draw_wrapped draws in a box @p max_width wide
+         *        (text_rasterizer::wrap_lines), however tall the box.
          *
          * @param text UTF-8 text
          * @param max_width Maximum line width
@@ -327,103 +328,5 @@ namespace onyx_font {
 
     private:
         glyph_cache<Surface>* m_cache;
-
-        /**
-         * @brief Word-wrap helper: split text into lines.
-         *
-         * Splits text at word boundaries (spaces) to fit within
-         * the specified maximum width.
-         *
-         * @param text UTF-8 text to wrap
-         * @param max_width Maximum line width
-         * @return Vector of string_views for each line
-         */
-        [[nodiscard]] std::vector<std::string_view> wrap_lines(std::string_view text,
-                                                                float max_width) const {
-            std::vector<std::string_view> lines;
-
-            if (text.empty() || max_width <= 0) {
-                return lines;
-            }
-
-            const char* line_start = text.data();
-            const char* word_start = text.data();
-            const char* current = text.data();
-            const char* text_end = text.data() + text.size();
-
-            float line_width = 0.0f;
-            float word_width = 0.0f;
-
-            auto flush_line = [&]() {
-                if (current > line_start) {
-                    // Trim trailing whitespace
-                    const char* line_end = current;
-                    while (line_end > line_start && *(line_end - 1) == ' ') {
-                        --line_end;
-                    }
-                    if (line_end > line_start) {
-                        lines.emplace_back(line_start, static_cast<std::size_t>(line_end - line_start));
-                    }
-                }
-                line_start = current;
-                line_width = 0.0f;
-            };
-
-            while (current < text_end) {
-                // Decode next codepoint
-                auto [cp, bytes] = utf8_decode_one(
-                    std::string_view(current, static_cast<std::size_t>(text_end - current)));
-                if (bytes == 0) break;
-
-                // Check for newline
-                if (cp == '\n') {
-                    current += bytes;
-                    flush_line();
-                    line_start = current;
-                    word_start = current;
-                    word_width = 0.0f;
-                    continue;
-                }
-
-                // Get glyph advance
-                float advance = m_cache->rasterizer().measure_glyph(cp).advance_x;
-
-                // Check for word boundary (space)
-                if (cp == ' ') {
-                    word_start = current + bytes;
-                    word_width = 0.0f;
-                }
-
-                // Check if we need to wrap
-                if (line_width + advance > max_width && line_width > 0) {
-                    // Try to break at word boundary
-                    if (word_start > line_start && word_start <= current) {
-                        // Wrap at word boundary
-                        const char* saved_current = current;
-                        current = word_start;
-                        flush_line();
-                        current = saved_current;
-                        line_start = word_start;
-                        line_width = word_width;
-                    } else {
-                        // No word boundary, break at current position
-                        flush_line();
-                        line_start = current;
-                        line_width = 0.0f;
-                    }
-                }
-
-                word_width += advance;
-                line_width += advance;
-                current += bytes;
-            }
-
-            // Flush remaining text
-            if (current > line_start) {
-                lines.emplace_back(line_start, static_cast<std::size_t>(current - line_start));
-            }
-
-            return lines;
-        }
     };
 } // namespace onyx_font

@@ -4,6 +4,9 @@
 
 #include <onyx_font/text/text_rasterizer.hh>
 #include <algorithm>
+#include <cstddef>
+#include <string_view>
+#include <vector>
 
 namespace onyx_font {
 
@@ -151,61 +154,99 @@ text_extents text_rasterizer::measure_text(std::string_view text) const {
     return result;
 }
 
+std::vector<std::string_view> text_rasterizer::wrap_lines(std::string_view text, float max_width) const {
+    std::vector<std::string_view> lines;
+    if (text.empty()) {
+        return lines;
+    }
+
+    constexpr std::size_t none = std::string_view::npos;
+    std::size_t line_start = 0;     // where the current line starts
+    float line_width = 0.0f;        // its width so far, kerning included
+    std::size_t break_at = none;    // where its last run of spaces starts: where it ends if it must break
+    std::size_t word_start = 0;     // where the text after that run starts: the next line's start then
+    char32_t prev = 0;              // the code point before, for kerning; 0 at a line's start
+
+    // The line from line_start to end, trailing spaces left out
+    const auto end_line = [&](std::size_t end) {
+        while (end > line_start && text[end - 1] == ' ') {
+            --end;
+        }
+        lines.push_back(text.substr(line_start, end - line_start));
+    };
+    const auto start_line = [&](std::size_t at) {
+        line_start = at;
+        line_width = 0.0f;
+        break_at = none;
+        word_start = at;
+        prev = 0;
+    };
+
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        const auto [cp, bytes] = utf8_decode_one(text.substr(pos));
+        if (bytes == 0) {
+            break;
+        }
+        if (cp == '\n') {
+            end_line(pos);
+            start_line(pos + bytes);
+            pos += bytes;
+            continue;
+        }
+
+        const float kern = prev != 0 ? m_source.get_kerning(prev, cp, m_size) : 0.0f;
+        const float advance = m_source.get_glyph_metrics(cp, m_size).advance_x;
+
+        if (cp == ' ') {
+            // A space never breaks a line by itself: spaces at a break are left out
+            if (prev != ' ') {
+                break_at = pos;
+            }
+            word_start = pos + bytes;
+            line_width += kern + advance;
+            prev = cp;
+            pos += bytes;
+            continue;
+        }
+
+        if (max_width > 0.0f && pos > line_start && line_width + kern + advance > max_width) {
+            if (break_at != none && break_at > line_start) {
+                // At the last run of spaces: the word moves to the next line, laid out again there (where it
+                // breaks once more if it is wider than a line)
+                end_line(break_at);
+                start_line(word_start);
+                pos = word_start;
+            } else {
+                // A word wider than the line: it breaks here
+                end_line(pos);
+                start_line(pos);
+            }
+            continue;
+        }
+
+        line_width += kern + advance;
+        prev = cp;
+        pos += bytes;
+    }
+    end_line(text.size());
+    return lines;
+}
+
 text_extents text_rasterizer::measure_wrapped(std::string_view text, float max_width) const {
     text_extents result;
-
-    if (text.empty()) {
+    const auto lines = wrap_lines(text, max_width);
+    if (lines.empty()) {
         return result;
     }
 
     auto metrics = get_metrics();
     result.ascent = metrics.ascent;
     result.descent = metrics.descent;
-
-    float line_width = 0.0f;
-    float max_line_width = 0.0f;
-    int line_count = 1;
-
-    char32_t prev_codepoint = 0;
-
-    for (char32_t codepoint : utf8_view(text)) {
-        // Check for newline
-        if (codepoint == '\n') {
-            max_line_width = std::max(max_line_width, line_width);
-            line_width = 0.0f;
-            ++line_count;
-            prev_codepoint = 0;
-            continue;
-        }
-
-        // Apply kerning
-        float kern = 0.0f;
-        if (prev_codepoint != 0) {
-            kern = m_source.get_kerning(prev_codepoint, codepoint, m_size);
-        }
-
-        // Get glyph advance
-        auto glyph = m_source.get_glyph_metrics(codepoint, m_size);
-        float advance = kern + glyph.advance_x;
-
-        // Check if we need to wrap (simple word wrap at any character)
-        if (max_width > 0 && line_width + advance > max_width && line_width > 0) {
-            max_line_width = std::max(max_line_width, line_width);
-            line_width = glyph.advance_x;  // Start new line with current char
-            ++line_count;
-            prev_codepoint = 0;
-        } else {
-            line_width += advance;
-            prev_codepoint = codepoint;
-        }
+    for (const auto line : lines) {
+        result.width = std::max(result.width, measure_text(line).width);
     }
-
-    // Account for last line
-    max_line_width = std::max(max_line_width, line_width);
-
-    result.width = max_line_width;
-    result.height = metrics.line_height * static_cast<float>(line_count);
-
+    result.height = metrics.line_height * static_cast<float>(lines.size());
     return result;
 }
 
