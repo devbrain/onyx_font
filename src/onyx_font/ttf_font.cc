@@ -61,11 +61,9 @@ namespace onyx_font {
             return pixel_height / static_cast<float>(face->units_per_EM);
         }
 
-        // Set pixel size for glyph loading
-        void set_pixel_size(float pixel_height) const {
-            if (face) {
-                FT_Set_Pixel_Sizes(face, 0, static_cast<FT_UInt>(pixel_height));
-            }
+        // Scale the face for a query at pixel_height pixels per em
+        [[nodiscard]] bool set_pixel_size(float pixel_height) const {
+            return detail::set_pixel_size(face, pixel_height);
         }
     };
 
@@ -90,14 +88,16 @@ namespace onyx_font {
             return metrics;
         }
 
-        float scale = m_impl->get_scale(pixel_height);
-
-        // FreeType stores metrics in font units
-        metrics.ascent = static_cast<float>(m_impl->face->ascender) * scale;
-        metrics.descent = static_cast<float>(m_impl->face->descender) * scale;
+        // At the scale the glyphs are drawn at (a face may round the size, see detail::set_pixel_size)
+        if (!m_impl->set_pixel_size(pixel_height)) {
+            return metrics;
+        }
+        FT_Face face = m_impl->face;
+        metrics.ascent = detail::scaled(face, face->ascender, detail::axis::y);
+        metrics.descent = detail::scaled(face, face->descender, detail::axis::y);
 
         // Line gap = height - (ascender - descender)
-        float height = static_cast<float>(m_impl->face->height) * scale;
+        const float height = detail::scaled(face, face->height, detail::axis::y);
         metrics.line_gap = height - (metrics.ascent - metrics.descent);
 
         return metrics;
@@ -117,7 +117,9 @@ namespace onyx_font {
         }
 
         // Set size and load glyph
-        m_impl->set_pixel_size(pixel_height);
+        if (!m_impl->set_pixel_size(pixel_height)) {
+            return std::nullopt;
+        }
 
         FT_Error error = FT_Load_Glyph(m_impl->face, glyph_index, FT_LOAD_DEFAULT);
         if (error) {
@@ -307,8 +309,11 @@ namespace onyx_font {
             return 0.0f;
         }
 
-        float scale = m_impl->get_scale(pixel_height);
-        return static_cast<float>(kerning.x) * scale;
+        // At the scale the glyphs are drawn at (a face may round the size, see detail::set_pixel_size)
+        if (!m_impl->set_pixel_size(pixel_height)) {
+            return 0.0f;
+        }
+        return detail::scaled(m_impl->face, kerning.x, detail::axis::x);
     }
 
     bool ttf_font::has_glyph(uint32_t codepoint) const {

@@ -35,7 +35,7 @@ namespace onyx_font {
         bool bold = false;            ///< Apply synthetic bold
         bool italic = false;          ///< Apply synthetic italic (oblique)
         float italic_skew = 0.2f;     ///< Skew factor for italic (tan of angle)
-        int bold_strength = 0;        ///< Bold strength (0 = auto based on size)
+        int bold_strength = 0;        ///< Bold strength in pixels: stems and advance grow by it (0 = FreeType's own, 1/24 em)
     };
 
     /**

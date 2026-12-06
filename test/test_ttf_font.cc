@@ -6,6 +6,7 @@
 
 #include <doctest/doctest.h>
 #include <onyx_font/ttf_font.hh>
+#include <onyx_font/utils/freetype_font.hh>
 #include <onyx_font/font_factory.hh>
 #include <onyx_font/text/font_source.hh>
 #include <onyx_font/text/raster_target.hh>
@@ -14,6 +15,9 @@
 #include <string>
 #include <vector>
 #include "test_data.hh"
+
+#include <cstdint>
+#include <utility>
 
 using namespace onyx_font;
 using namespace onyx_font::test;
@@ -209,5 +213,69 @@ TEST_SUITE("ttf_font") {
         ttf_font font(empty);
 
         CHECK_FALSE(font.is_valid());
+    }
+
+    TEST_CASE("a fractional size: the glyphs, their metrics and the font's metrics at one scale") {
+        REQUIRE(test_data::file_exists(test_data::ttf_arial()));
+        const auto data = test_data::load_ttf_arial();
+        const ttf_font ttf(data);
+        const freetype_font ft(data, 0);
+        REQUIRE(ttf.is_valid());
+        REQUIRE(ft.is_valid());
+        // Arial asks for whole pixels per em (head flag bit 3), so FreeType scales 12.6 px as 13 px and
+        // 12.4 px as 12 px: every query about a size answers for the size its glyphs are drawn at
+        for (const auto& [asked, drawn_at] : {std::pair{12.6f, 13.0f}, std::pair{12.4f, 12.0f}}) {
+            CAPTURE(asked);
+            for (const char32_t c : {U'A', U'W', U'j', U'g', U'i', U'm'}) {
+                CAPTURE(static_cast<std::uint32_t>(c));
+                const auto metrics = ttf.get_glyph_metrics(c, asked);
+                const auto bitmap = ft.rasterize(c, asked);
+                REQUIRE(metrics);
+                REQUIRE(bitmap);
+                CHECK(metrics->advance_x == doctest::Approx(bitmap->advance_x));
+                CHECK(metrics->advance_x == doctest::Approx(ttf.get_glyph_metrics(c, drawn_at)->advance_x));
+                CHECK(metrics->width == doctest::Approx(ttf.get_glyph_metrics(c, drawn_at)->width));
+            }
+            const auto font_metrics = ttf.get_metrics(asked);
+            const auto expected = ttf.get_metrics(drawn_at);
+            CHECK(font_metrics.ascent == doctest::Approx(expected.ascent));
+            CHECK(font_metrics.descent == doctest::Approx(expected.descent));
+            CHECK(font_metrics.line_gap == doctest::Approx(expected.line_gap));
+            CHECK(ttf.get_kerning('A', 'V', asked) == doctest::Approx(ttf.get_kerning('A', 'V', drawn_at)));
+        }
+    }
+
+    TEST_CASE("kerning at a size: Arial's AV pair, scaled like its glyphs") {
+        REQUIRE(test_data::file_exists(test_data::ttf_arial()));
+        const auto data = test_data::load_ttf_arial(); // ttf_font borrows its bytes
+        const ttf_font ttf(data);
+        // Arial kerns A-V by -152 units of its 2048-unit em
+        CHECK(ttf.get_kerning('A', 'V', 24.0f) == doctest::Approx(-152.0f * 24.0f / 2048.0f).epsilon(0.001));
+        CHECK(ttf.get_kerning('A', 'B', 24.0f) == doctest::Approx(0.0f));
+    }
+
+    TEST_CASE("synthetic bold: the strength asked for, in pixels") {
+        REQUIRE(test_data::file_exists(test_data::ttf_arial()));
+        const freetype_font ft(test_data::load_ttf_arial(), 0);
+        REQUIRE(ft.is_valid());
+        const auto at = [&ft](int strength) {
+            ft_render_style style;
+            style.bold = true;
+            style.bold_strength = strength;
+            const auto bitmap = ft.rasterize_styled(U'l', 24.0f, style);
+            REQUIRE(bitmap);
+            return *bitmap;
+        };
+        const auto regular = ft.rasterize(U'l', 24.0f);
+        REQUIRE(regular);
+        const auto one = at(1);
+        const auto four = at(4);
+        // The stem and the advance grow by the strength
+        CHECK(four.advance_x - one.advance_x == doctest::Approx(3.0f).epsilon(0.02));
+        CHECK(one.advance_x - regular->advance_x == doctest::Approx(1.0f).epsilon(0.02));
+        CHECK(four.width - one.width >= 2);
+        CHECK(four.width - one.width <= 4);
+        // 0 is FreeType's own choice, a 24th of the em
+        CHECK(at(0).advance_x - regular->advance_x == doctest::Approx(1.0f).epsilon(0.02));
     }
 }

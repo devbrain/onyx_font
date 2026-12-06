@@ -61,10 +61,9 @@ namespace onyx_font {
             }
         }
 
-        void set_pixel_size(float pixel_height) const {
-            if (face) {
-                FT_Set_Pixel_Sizes(face, 0, static_cast<FT_UInt>(std::round(pixel_height)));
-            }
+        // Scale the face for a glyph at pixel_height pixels per em
+        [[nodiscard]] bool set_pixel_size(float pixel_height) const {
+            return detail::set_pixel_size(face, pixel_height);
         }
     };
 
@@ -98,7 +97,9 @@ namespace onyx_font {
             return std::nullopt;
         }
 
-        m_impl->set_pixel_size(pixel_height);
+        if (!m_impl->set_pixel_size(pixel_height)) {
+            return std::nullopt;
+        }
 
         // Set up transform for italic
         FT_Matrix matrix;
@@ -131,14 +132,14 @@ namespace onyx_font {
 
         // Apply bold synthesis
         if (style.bold) {
-            // Calculate bold strength based on size if not specified
-            FT_Pos strength = style.bold_strength;
-            if (strength <= 0) {
-                // Auto-calculate: ~2.5% of em size is a good default
-                strength = FT_MulFix(m_impl->face->units_per_EM,
-                                     m_impl->face->size->metrics.y_scale) / 40;
+            const FT_UShort ppem = m_impl->face->size->metrics.x_ppem;
+            if (style.bold_strength > 0 && ppem > 0) {
+                // bold_strength pixels, as the fraction of the em FT_GlyphSlot_AdjustWeight takes (16.16)
+                const FT_Fixed delta = ((static_cast<FT_Fixed>(style.bold_strength) << 16) + ppem / 2) / ppem;
+                FT_GlyphSlot_AdjustWeight(m_impl->face->glyph, delta, delta);
+            } else {
+                FT_GlyphSlot_Embolden(m_impl->face->glyph); // FreeType's own strength, a 24th of the em
             }
-            FT_GlyphSlot_Embolden(m_impl->face->glyph);
         }
 
         // Render to bitmap
@@ -221,7 +222,9 @@ namespace onyx_font {
             return 0.0f;
         }
 
-        m_impl->set_pixel_size(pixel_height);
+        if (!m_impl->set_pixel_size(pixel_height)) {
+            return 0.0f;
+        }
 
         FT_UInt left_index = detail::char_index(m_impl->face, left);
         FT_UInt right_index = detail::char_index(m_impl->face, right);
