@@ -533,3 +533,143 @@ TEST_SUITE("bitmap_builder non-trivial stride") {
     }
 }
 
+
+// --------------------------------------------------------------------------------
+// Pixel depth: 2, 4 and 8 bits per pixel, and the transparent value
+// --------------------------------------------------------------------------------
+
+TEST_SUITE("bitmap depth") {
+    using namespace onyx_font;
+
+    TEST_CASE("packed stride at a depth") {
+        CHECK(bitmap_builder::packed_stride(3, 1) == 1);
+        CHECK(bitmap_builder::packed_stride(3, 2) == 1);
+        CHECK(bitmap_builder::packed_stride(5, 2) == 2);
+        CHECK(bitmap_builder::packed_stride(3, 4) == 2);
+        CHECK(bitmap_builder::packed_stride(4, 4) == 2);
+        CHECK(bitmap_builder::packed_stride(3, 8) == 3);
+        CHECK(bitmap_builder::packed_stride(0, 8) == 0);
+    }
+
+    TEST_CASE("a builder takes depths 1, 2, 4 and 8 and transparent values that fit") {
+        CHECK_NOTHROW(bitmap_builder(bit_order::msb_first, 1, 1));
+        CHECK_NOTHROW(bitmap_builder(bit_order::msb_first, 2, 3));
+        CHECK_NOTHROW(bitmap_builder(bit_order::msb_first, 4, 15));
+        CHECK_NOTHROW(bitmap_builder(bit_order::msb_first, 8, 0xFE));
+        CHECK_THROWS(bitmap_builder(bit_order::msb_first, 3));
+        CHECK_THROWS(bitmap_builder(bit_order::msb_first, 0));
+        CHECK_THROWS(bitmap_builder(bit_order::msb_first, 16));
+        CHECK_THROWS(bitmap_builder(bit_order::msb_first, 4, 16));
+        CHECK_THROWS(bitmap_builder(bit_order::msb_first, 1, 2));
+    }
+
+    TEST_CASE("4-bit packed rows: msb_first puts pixel 0 in the high nibble, lsb_first in the low one") {
+        const std::byte rows[] = {std::byte{0x12}, std::byte{0x30}};
+        for (const auto order : {bit_order::msb_first, bit_order::lsb_first}) {
+            CAPTURE(static_cast <int>(order));
+            bitmap_builder builder(order, 4);
+            (void)builder.add_glyph_packed(3, 1, rows);
+            const auto storage = std::move(builder).build();
+            const auto glyph = storage.view(0);
+            CHECK(glyph.bits_per_pixel() == 4);
+            CHECK(glyph.stride_bytes() == 2);
+            if (order == bit_order::msb_first) {
+                CHECK(glyph.value(0, 0) == 1);
+                CHECK(glyph.value(1, 0) == 2);
+                CHECK(glyph.value(2, 0) == 3);
+            } else {
+                CHECK(glyph.value(0, 0) == 2);
+                CHECK(glyph.value(1, 0) == 1);
+                CHECK(glyph.value(2, 0) == 0);
+            }
+        }
+    }
+
+    TEST_CASE("values written at every depth read back, and set only their own bits") {
+        for (const std::uint8_t depth : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{4}, std::uint8_t{8}}) {
+            for (const auto order : {bit_order::msb_first, bit_order::lsb_first}) {
+                CAPTURE(static_cast <int>(depth));
+                CAPTURE(static_cast <int>(order));
+                const auto top = static_cast <unsigned>((1u << depth) - 1u);
+                bitmap_builder builder(order, depth);
+                constexpr std::uint16_t w = 11;
+                constexpr std::uint16_t h = 3;
+                auto writer = builder.reserve_glyph(w, h);
+                CHECK(writer.bits_per_pixel() == depth);
+                CHECK(writer.stride_bytes() == bitmap_builder::packed_stride(w, depth));
+                const auto expected = [top](unsigned x, unsigned y) {
+                    return static_cast <std::uint8_t>((x * 7u + y * 3u + 1u) % (top + 1u));
+                };
+                for (std::uint16_t y = 0; y < h; ++y) {
+                    for (std::uint16_t x = 0; x < w; ++x) {
+                        writer.set_value(x, y, expected(x, y));
+                    }
+                }
+                // Rewriting one pixel leaves its neighbours alone
+                writer.set_value(5, 1, static_cast <std::uint8_t>(top));
+                const auto storage = std::move(builder).build();
+                const auto glyph = storage.view(0);
+                for (std::uint16_t y = 0; y < h; ++y) {
+                    for (std::uint16_t x = 0; x < w; ++x) {
+                        const auto want = (x == 5 && y == 1) ? static_cast <std::uint8_t>(top) : expected(x, y);
+                        CHECK(glyph.value(x, y) == want);
+                        CHECK(glyph.pixel(x, y) == (want != 0));
+                    }
+                }
+            }
+        }
+    }
+
+    TEST_CASE("a new glyph is transparent, and pixel() is any other value") {
+        bitmap_builder builder(bit_order::msb_first, 8, 0xFE);
+        auto writer = builder.reserve_glyph(3, 2);
+        writer.set_value(0, 0, 0);
+        writer.set_value(1, 0, 0xFF);
+        writer.set_value(2, 1, 0xFE);
+        writer.set_value(0, 1, 7);
+        writer.clear_pixel(0, 1);
+        const auto storage = std::move(builder).build();
+        CHECK(storage.bits_per_pixel() == 8);
+        CHECK(storage.transparent() == 0xFE);
+        const auto glyph = storage.view(0);
+        CHECK(glyph.transparent() == 0xFE);
+        CHECK(glyph.value(0, 0) == 0);
+        CHECK(glyph.pixel(0, 0));
+        CHECK(glyph.value(1, 0) == 0xFF);
+        CHECK(glyph.pixel(1, 0));
+        CHECK(glyph.value(2, 0) == 0xFE);
+        CHECK_FALSE(glyph.pixel(2, 0));
+        CHECK(glyph.value(0, 1) == 0xFE);
+        CHECK_FALSE(glyph.pixel(0, 1));
+    }
+
+    TEST_CASE("a 4-bit glyph with transparent 15 starts every nibble at 15") {
+        bitmap_builder builder(bit_order::lsb_first, 4, 15);
+        auto writer = builder.reserve_glyph(3, 1);
+        writer.set_value(1, 0, 0);
+        const auto storage = std::move(builder).build();
+        const auto glyph = storage.view(0);
+        CHECK(glyph.value(0, 0) == 15);
+        CHECK(glyph.value(1, 0) == 0);
+        CHECK(glyph.value(2, 0) == 15);
+        CHECK(std::to_integer <unsigned>(glyph.row(0)[0]) == 0x0F);
+    }
+
+    TEST_CASE("set_pixel draws 1-bit glyphs only; values must fit the depth") {
+        bitmap_builder one(bit_order::msb_first, 1, 1);
+        auto ink = one.reserve_glyph(2, 1);
+        ink.set_pixel(0, 0);
+        const auto inverted = std::move(one).build();
+        CHECK(inverted.view(0).value(0, 0) == 0);
+        CHECK(inverted.view(0).pixel(0, 0));
+        CHECK(inverted.view(0).value(1, 0) == 1);
+        CHECK_FALSE(inverted.view(0).pixel(1, 0));
+
+        bitmap_builder four(bit_order::msb_first, 4);
+        auto writer = four.reserve_glyph(2, 1);
+        CHECK_THROWS(writer.set_pixel(0, 0, true));
+        CHECK_NOTHROW(writer.set_pixel(0, 0, false));
+        CHECK_THROWS(writer.set_value(0, 0, 16));
+        CHECK_THROWS(writer.set_value(2, 0, 1));
+    }
+}

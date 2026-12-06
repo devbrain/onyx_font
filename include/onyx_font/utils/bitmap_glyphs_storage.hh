@@ -1,10 +1,12 @@
 /**
  * @file bitmap_glyphs_storage.hh
- * @brief Packed 1-bit bitmap storage for font glyph data.
+ * @brief Packed bitmap storage for font glyph data, 1, 2, 4 or 8 bits per pixel.
  *
- * This file provides efficient storage and access for monochrome (1-bit per pixel)
- * glyph bitmaps. The system uses a builder pattern for construction and provides
- * immutable storage with lightweight views for reading.
+ * This file provides efficient storage and access for glyph bitmaps. Most fonts
+ * are monochrome (1 bit per pixel); game fonts often store palette indices of
+ * 2, 4 or 8 bits, one of which is transparent. The system uses a builder
+ * pattern for construction and provides immutable storage with lightweight
+ * views for reading.
  *
  * @section storage_overview Overview
  *
@@ -40,6 +42,15 @@
  * Two bit orderings are supported:
  * - **msb_first**: Pixel x=0 is bit 7 of first byte (standard for BIOS fonts)
  * - **lsb_first**: Pixel x=0 is bit 0 of first byte (some hardware formats)
+ *
+ * @section storage_depth Pixel Depth
+ *
+ * A storage has one depth for all its glyphs: 1, 2, 4 or 8 bits per pixel.
+ * Each pixel holds a value below 2^depth; one value is transparent (0 unless
+ * the builder says otherwise). `bitmap_view::value()` reads the value,
+ * `bitmap_view::pixel()` whether it is not the transparent one. Rows are
+ * packed: `ceil(width * depth / 8)` bytes each, the bit order telling where
+ * pixel 0 sits in a byte (its highest bits for msb_first, its lowest for lsb_first).
  *
  * @section storage_usage Usage Examples
  *
@@ -121,6 +132,10 @@ namespace onyx_font {
      *            bit:   01234567
      *            pixel: 01234567
      * @endcode
+     *
+     * With more bits per pixel, pixel 0 takes the highest bits of the first
+     * byte for msb_first (pixel 0 of 4-bit 0x12 is 1) and the lowest for
+     * lsb_first (pixel 0 of 4-bit 0x12 is 2).
      */
     enum class bit_order : std::uint8_t {
         /**
@@ -223,7 +238,7 @@ namespace onyx_font {
         /**
          * @brief Get the number of bytes per row.
          *
-         * Each row is packed into ceil(width/8) bytes.
+         * Each row is packed into ceil(width * bits_per_pixel / 8) bytes.
          * This value is pre-computed for efficiency.
          *
          * @return Bytes per row (stride)
@@ -235,6 +250,16 @@ namespace onyx_font {
          * @return Bit order (msb_first or lsb_first)
          */
         [[nodiscard]] bit_order order() const noexcept;
+
+        /**
+         * @brief Bits per pixel: 1, 2, 4 or 8.
+         */
+        [[nodiscard]] std::uint8_t bits_per_pixel() const noexcept;
+
+        /**
+         * @brief The pixel value that is not drawn (0 unless the storage was built with another).
+         */
+        [[nodiscard]] std::uint8_t transparent() const noexcept;
 
         /**
          * @brief Get packed bytes for a single row.
@@ -253,8 +278,9 @@ namespace onyx_font {
         /**
          * @brief Test if a specific pixel is set.
          *
-         * Returns true if the pixel at (x, y) is "on" (foreground/ink).
-         * Handles bit order automatically.
+         * Returns true if the pixel at (x, y) is "on" (foreground/ink):
+         * its value is not the transparent one. Handles bit order and
+         * depth automatically.
          *
          * @param x X coordinate (0 to width-1)
          * @param y Y coordinate (0 to height-1)
@@ -263,6 +289,15 @@ namespace onyx_font {
          */
         [[nodiscard]] bool pixel(std::uint16_t x, std::uint16_t y) const;
 
+        /**
+         * @brief The value of a pixel: below 2^bits_per_pixel(); a palette index in multi-bit fonts.
+         *
+         * @param x X coordinate (0 to width-1)
+         * @param y Y coordinate (0 to height-1)
+         * @throws std::out_of_range if coordinates are out of bounds
+         */
+        [[nodiscard]] std::uint8_t value(std::uint16_t x, std::uint16_t y) const;
+
     private:
         friend class bitmap_storage;
 
@@ -270,13 +305,17 @@ namespace onyx_font {
                     std::uint16_t w,
                     std::uint16_t h,
                     std::uint16_t stride,
-                    bit_order order) noexcept;
+                    bit_order order,
+                    std::uint8_t bits_per_pixel,
+                    std::uint8_t transparent) noexcept;
 
         std::span<const std::byte> m_data{};
         std::uint16_t m_width = 0;
         std::uint16_t m_height = 0;
         std::uint16_t m_stride = 0;
         bit_order m_order = bit_order::msb_first;
+        std::uint8_t m_bits_per_pixel = 1;
+        std::uint8_t m_transparent = 0;
     };
 
     /**
@@ -330,6 +369,16 @@ namespace onyx_font {
          * @return Bit order (msb_first or lsb_first)
          */
         [[nodiscard]] bit_order order() const noexcept;
+
+        /**
+         * @brief Bits per pixel of every glyph: 1, 2, 4 or 8.
+         */
+        [[nodiscard]] std::uint8_t bits_per_pixel() const noexcept;
+
+        /**
+         * @brief The pixel value that is not drawn.
+         */
+        [[nodiscard]] std::uint8_t transparent() const noexcept;
 
         /**
          * @brief Get the number of glyphs in storage.
@@ -388,6 +437,8 @@ namespace onyx_font {
         /// @endcond
 
         bit_order m_order = bit_order::msb_first;
+        std::uint8_t m_bits_per_pixel = 1;
+        std::uint8_t m_transparent = 0;
         std::vector<std::byte> m_blob;
         std::vector<glyph_internal> m_glyphs;
     };
@@ -439,17 +490,32 @@ namespace onyx_font {
     class ONYX_FONT_EXPORT bitmap_builder {
     public:
         /**
-         * @brief Construct a builder with specified bit order.
+         * @brief Construct a builder with specified bit order and pixel depth.
          *
          * @param order Bit packing order for all glyphs (default: msb_first)
+         * @param bits_per_pixel 1, 2, 4 or 8
+         * @param transparent The pixel value that is not drawn, below 2^bits_per_pixel
+         * @throws std::runtime_error for another depth, or a transparent value out of range
          */
-        explicit bitmap_builder(bit_order order = bit_order::msb_first);
+        explicit bitmap_builder(bit_order order = bit_order::msb_first,
+                                std::uint8_t bits_per_pixel = 1,
+                                std::uint8_t transparent = 0);
 
         /**
          * @brief Get the bit ordering used by this builder.
          * @return Bit order (msb_first or lsb_first)
          */
         [[nodiscard]] bit_order order() const noexcept;
+
+        /**
+         * @brief Bits per pixel of the glyphs built: 1, 2, 4 or 8.
+         */
+        [[nodiscard]] std::uint8_t bits_per_pixel() const noexcept;
+
+        /**
+         * @brief The pixel value that is not drawn.
+         */
+        [[nodiscard]] std::uint8_t transparent() const noexcept;
 
         /**
          * @brief Reserve space in the byte blob to reduce reallocations.
@@ -478,6 +544,15 @@ namespace onyx_font {
          * @return Bytes per row (stride)
          */
         static constexpr std::uint16_t packed_stride(std::uint16_t width) noexcept;
+
+        /**
+         * @brief Packed row stride for a width at a depth: `(width * bits_per_pixel + 7) / 8`.
+         *
+         * @param width Glyph width in pixels
+         * @param bits_per_pixel 1, 2, 4 or 8
+         * @return Bytes per row (stride)
+         */
+        static constexpr std::uint16_t packed_stride(std::uint16_t width, std::uint8_t bits_per_pixel) noexcept;
 
         /**
          * @brief Move-only proxy for writing pixels to a reserved glyph.
@@ -551,28 +626,39 @@ namespace onyx_font {
             [[nodiscard]] bit_order order() const noexcept;
 
             /**
-             * @brief Set or clear a pixel.
+             * @brief Bits per pixel: 1, 2, 4 or 8.
+             */
+            [[nodiscard]] std::uint8_t bits_per_pixel() const noexcept;
+
+            /**
+             * @brief Set or clear a pixel of a 1-bit glyph.
              *
              * Sets the pixel at (x, y) to the specified state.
-             * Respects the bit order of the storage.
+             * Respects the bit order of the storage. Multi-bit glyphs
+             * take values (set_value); only clearing works for them.
              *
              * @param x X coordinate (0 to width-1)
              * @param y Y coordinate (0 to height-1)
              * @param on true to set (ink), false to clear (background)
-             *
-             * @note Bounds are checked in debug builds only.
              */
-            void set_pixel(std::uint16_t x, std::uint16_t y, bool on = true) noexcept;
+            void set_pixel(std::uint16_t x, std::uint16_t y, bool on = true);
 
             /**
-             * @brief Clear a pixel (set to background).
-             *
-             * Convenience method equivalent to set_pixel(x, y, false).
+             * @brief Clear a pixel (set it to the transparent value).
              *
              * @param x X coordinate
              * @param y Y coordinate
              */
-            void clear_pixel(std::uint16_t x, std::uint16_t y) noexcept;
+            void clear_pixel(std::uint16_t x, std::uint16_t y);
+
+            /**
+             * @brief Set a pixel's value.
+             *
+             * @param x X coordinate (0 to width-1)
+             * @param y Y coordinate (0 to height-1)
+             * @param value Below 2^bits_per_pixel()
+             */
+            void set_value(std::uint16_t x, std::uint16_t y, std::uint8_t value);
 
             /**
              * @brief Write an entire row from packed data.
@@ -596,9 +682,11 @@ namespace onyx_font {
                          std::uint16_t w,
                          std::uint16_t h,
                          std::uint16_t stride,
-                         bit_order order) noexcept;
+                         bit_order order,
+                         std::uint8_t bits_per_pixel,
+                         std::uint8_t transparent) noexcept;
 
-            void set_bit(std::uint16_t x, std::uint16_t y, bool on) noexcept;
+            void store(std::uint16_t x, std::uint16_t y, std::uint8_t value) noexcept;
 
             std::vector<std::byte>* m_blob = nullptr;
             std::size_t m_glyph_index = 0;
@@ -607,13 +695,15 @@ namespace onyx_font {
             std::uint16_t m_height = 0;
             std::uint16_t m_stride = 0;
             bit_order m_order = bit_order::msb_first;
+            std::uint8_t m_bits_per_pixel = 1;
+            std::uint8_t m_transparent = 0;
         };
 
         /**
          * @brief Reserve space for a glyph and get a writer to populate it.
          *
          * Allocates space in the byte blob for a glyph of the specified
-         * dimensions (initialized to all zeros/background) and returns
+         * dimensions (every pixel transparent) and returns
          * a glyph_writer proxy for setting pixels.
          *
          * @param width Glyph width in pixels
@@ -658,7 +748,7 @@ namespace onyx_font {
         /**
          * @brief Add a glyph using a pixel callback function.
          *
-         * Creates a glyph by calling the provided function for each pixel
+         * Creates a 1-bit glyph by calling the provided function for each pixel
          * position. The function should return true if the pixel is set.
          *
          * @tparam PixelOnFn Callable type: bool(uint16_t x, uint16_t y)
@@ -714,11 +804,17 @@ namespace onyx_font {
 
     private:
         bit_order m_order;
+        std::uint8_t m_bits_per_pixel = 1;
+        std::uint8_t m_transparent = 0;
         std::vector<std::byte> m_blob;
         std::vector<bitmap_storage::glyph_internal> m_glyphs;
     };
 
     constexpr std::uint16_t bitmap_builder::packed_stride(std::uint16_t width) noexcept {
         return static_cast <std::uint16_t>((width + 7u) / 8u);
+    }
+
+    constexpr std::uint16_t bitmap_builder::packed_stride(std::uint16_t width, std::uint8_t bits_per_pixel) noexcept {
+        return static_cast <std::uint16_t>((static_cast <unsigned>(width) * bits_per_pixel + 7u) / 8u);
     }
 }
