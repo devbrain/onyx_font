@@ -116,6 +116,8 @@ target_sources(onyx_font PRIVATE
     loader/game/decompress.hh
     loader/game/westwood.cc
     loader/game/dynamix.cc
+    loader/game/jazz.cc
+    loader/game/misc.cc
 
     utils/bitmap_glyphs_storage.cc
     ${PROJECT_SOURCE_DIR}/include/onyx_font/utils/bitmap_glyphs_storage.hh

@@ -49,19 +49,40 @@ namespace onyx_font::internal::game {
         return out;
     }
 
+    game_glyph game_glyph::resized(int new_width, int new_height, std::uint8_t fill) const {
+        ENFORCE(new_width >= 0 && new_height >= 0);
+        game_glyph g;
+        g.width = new_width;
+        g.height = new_height;
+        g.y_offset = y_offset;
+        g.pixels.assign(static_cast<std::size_t>(new_width) * static_cast<std::size_t>(new_height), fill);
+        const int w = std::min(width, new_width);
+        for (int y = 0; y < std::min(height, new_height); ++y) {
+            const auto from = pixels.begin() + static_cast<std::ptrdiff_t>(y) * width;
+            std::copy(from, from + w, g.pixels.begin() + static_cast<std::ptrdiff_t>(y) * new_width);
+        }
+        return g;
+    }
+
+    std::optional<int> game_glyph::ink_bottom(std::uint8_t transparent) const {
+        if (width <= 0) {
+            return std::nullopt;
+        }
+        const auto w = static_cast<std::size_t>(width);
+        for (int row = height - 1; row >= 0; --row) {
+            const auto* begin = pixels.data() + static_cast<std::size_t>(row) * w;
+            if (std::any_of(begin, begin + w, [transparent](std::uint8_t v) { return v != transparent; })) {
+                return y_offset + row + 1;
+            }
+        }
+        return std::nullopt;
+    }
+
     std::optional<int> most_common_ink_bottom(std::span<const game_glyph> glyphs, std::uint8_t transparent) {
         std::map<int, int> votes; // ink bottom -> glyphs ending there
         for (const auto& g : glyphs) {
-            if (g.width <= 0 || g.height <= 0) {
-                continue;
-            }
-            const auto w = static_cast<std::size_t>(g.width);
-            for (int row = g.height - 1; row >= 0; --row) {
-                const auto* begin = g.pixels.data() + static_cast<std::size_t>(row) * w;
-                if (std::any_of(begin, begin + w, [transparent](std::uint8_t v) { return v != transparent; })) {
-                    ++votes[g.y_offset + row + 1];
-                    break;
-                }
+            if (const auto bottom = g.ink_bottom(transparent)) {
+                ++votes[*bottom];
             }
         }
         std::optional<int> best;
@@ -100,17 +121,23 @@ namespace onyx_font::internal::game {
             builder.reserve_glyphs(glyphs.size());
             const unsigned top = (1u << desc.bits_per_pixel) - 1u;
 
+            // Ink below the font's height makes the cell taller; rows without ink do not
             int cell_height = desc.cell_height;
-            int max_width = 0;
-            long width_sum = 0;
-            int drawn = 0;
             for (const auto& g : glyphs) {
                 ENFORCE(g.width >= 0 && g.height >= 0 && g.y_offset >= 0, desc.name, ": glyph", g.width, "x",
                         g.height, "at", g.y_offset);
                 ENFORCE(g.pixels.size() == static_cast<std::size_t>(g.width) * static_cast<std::size_t>(g.height));
-                // A glyph with no rows draws nothing however far down it says it starts
-                const int bottom = g.height > 0 ? g.y_offset + g.height : 0;
-                cell_height = std::max(cell_height, bottom);
+                if (const auto bottom = g.ink_bottom(desc.transparent)) {
+                    cell_height = std::max(cell_height, *bottom);
+                }
+            }
+
+            int max_width = 0;
+            long width_sum = 0;
+            int drawn = 0;
+            for (const auto& g : glyphs) {
+                // Rows past the cell hold no ink: they are left out
+                const int bottom = g.height > 0 ? std::min(g.y_offset + g.height, cell_height) : 0;
                 max_width = std::max(max_width, g.width);
                 if (g.width > 0) {
                     width_sum += g.width;
@@ -120,7 +147,7 @@ namespace onyx_font::internal::game {
                 // Drawn from the cell top: the offset becomes transparent rows
                 auto writer = builder.reserve_glyph(to_u16(g.width, desc, "glyph width"),
                                                     to_u16(bottom, desc, "glyph bottom"));
-                for (int y = 0; y < g.height; ++y) {
+                for (int y = 0; g.y_offset + y < bottom; ++y) {
                     for (int x = 0; x < g.width; ++x) {
                         const auto v = g.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(g.width)
                                                 + static_cast<std::size_t>(x)];

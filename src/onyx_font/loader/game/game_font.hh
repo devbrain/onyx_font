@@ -106,6 +106,13 @@ namespace onyx_font::internal::game {
             g.width = width;
             return g;
         }
+
+        /// The glyph cut or padded on the right and at the bottom (WWFontEditor's ChangeWidth and
+        /// ChangeHeight); padding takes @p fill
+        [[nodiscard]] game_glyph resized(int new_width, int new_height, std::uint8_t fill) const;
+
+        /// The row below the glyph's last ink, from the cell top; nullopt if it has none
+        [[nodiscard]] std::optional<int> ink_bottom(std::uint8_t transparent) const;
     };
 
     /**
@@ -131,7 +138,7 @@ namespace onyx_font::internal::game {
         std::string name;                  ///< The format's name (game fonts carry none of their own)
         std::uint8_t bits_per_pixel = 1;
         std::uint8_t transparent = 0;
-        int cell_height = 0;               ///< The font's height; glyphs reaching lower make the cell taller
+        int cell_height = 0;               ///< The font's height; ink reaching lower makes the cell taller
         int gap = 0;                       ///< Pixels between characters
         int line_gap = 0;                  ///< Rows between lines
         std::optional<int> baseline;       ///< Rows from the cell top to the baseline, if the format stores it

@@ -162,4 +162,140 @@ namespace onyx_font::internal::game {
         }
         return out;
     }
+
+    std::vector<std::uint8_t> jazz_rle_decode(const reader& packed, std::size_t size) {
+        std::vector<std::uint8_t> out;
+        out.reserve(size);
+        std::size_t at = 0;
+        bool ended = false;
+        while (out.size() < size && !ended) {
+            packed.require(at < packed.size(), "the RLE data ends after", out.size(), "of", size, "bytes");
+            const unsigned code = packed.u8(at);
+            ++at;
+            std::size_t run = code & 0x7Fu;
+            if (run == 0) {
+                // The end: a copy of the last byte
+                packed.require((code & 0x80u) == 0, "an RLE repeat of no bytes at", at - 1);
+                run = 1;
+                ended = true;
+            }
+            run = std::min(run, size - out.size());
+            if ((code & 0x80u) != 0) {
+                out.insert(out.end(), run, packed.u8(at));
+                ++at;
+            } else {
+                const auto bytes = packed.bytes(at, run);
+                out.insert(out.end(), bytes.begin(), bytes.end());
+                at += run;
+            }
+        }
+        packed.require(out.size() == size, "the RLE data ends after", out.size(), "of", size, "bytes");
+        return out;
+    }
+
+    std::vector<std::uint8_t> ppp_rle_decode(const reader& packed, std::size_t max_size) {
+        constexpr std::uint8_t flag = 0xFF;
+        std::vector<std::uint8_t> out;
+        for (std::size_t at = 0; at < packed.size();) {
+            const auto byte = packed.u8(at);
+            if (byte != flag) {
+                packed.require(out.size() < max_size, "the RLE data unpacks to more than", max_size, "bytes");
+                out.push_back(byte);
+                ++at;
+                continue;
+            }
+            packed.require(at + 3 < packed.size(), "the RLE data ends in a repeat at", at);
+            const auto value = packed.u8(at + 1);
+            const std::size_t count = packed.u16(at + 2);
+            packed.require(count <= max_size - out.size(), "the RLE data unpacks to more than", max_size, "bytes");
+            out.insert(out.end(), count, value);
+            at += 4;
+        }
+        return out;
+    }
+
+    std::optional<std::vector<std::uint8_t>> mythos_flag_rle_decode(const reader& packed, std::size_t size) {
+        if (packed.size() < 3) {
+            return std::nullopt;
+        }
+        const auto flag = packed.u8(2);
+        std::vector<std::uint8_t> out;
+        out.reserve(size);
+        for (std::size_t at = 3; at < packed.size();) {
+            const auto byte = packed.u8(at++);
+            if (byte != flag) {
+                if (out.size() == size) {
+                    return std::nullopt;
+                }
+                out.push_back(byte);
+                continue;
+            }
+            if (at + 1 >= packed.size()) {
+                return std::nullopt;
+            }
+            const auto value = packed.u8(at);
+            const std::size_t count = packed.u8(at + 1);
+            at += 2;
+            if (count > size - out.size()) {
+                return std::nullopt;
+            }
+            out.insert(out.end(), count, value);
+        }
+        if (out.size() != size) {
+            return std::nullopt;
+        }
+        return out;
+    }
+
+    std::optional<std::vector<std::uint8_t>> mythos_collapsed_decode(const reader& packed, std::size_t size,
+                                                                     std::size_t width, std::uint8_t transparent) {
+        if (width == 0) {
+            return size == 0 ? std::optional<std::vector<std::uint8_t>>{std::vector<std::uint8_t>{}} : std::nullopt;
+        }
+        std::vector<std::uint8_t> out;
+        out.reserve(size);
+        std::size_t line_end = width;
+        // A row ends exactly at its width; the next run starts the next row
+        const auto row_ended = [&]() -> std::optional<bool> {
+            if (out.size() < line_end) {
+                return false;
+            }
+            if (out.size() != line_end) {
+                return std::nullopt;
+            }
+            line_end += width;
+            return true;
+        };
+        for (std::size_t at = 3; at < packed.size();) {
+            const std::size_t fill = packed.u8(at++);
+            if (fill > size - out.size()) {
+                return std::nullopt;
+            }
+            out.insert(out.end(), fill, transparent);
+            const auto ended = row_ended();
+            if (!ended) {
+                return std::nullopt;
+            }
+            if (*ended) {
+                continue;
+            }
+            if (at >= packed.size()) {
+                break;
+            }
+            const std::size_t copy = packed.u8(at++);
+            if (copy > packed.size() - at || copy > size - out.size()) {
+                return std::nullopt;
+            }
+            const auto bytes = packed.bytes(at, copy);
+            out.insert(out.end(), bytes.begin(), bytes.end());
+            at += copy;
+            if (!row_ended()) {
+                return std::nullopt;
+            }
+        }
+        if (out.size() != size) {
+            return std::nullopt;
+        }
+        return out;
+    }
 }

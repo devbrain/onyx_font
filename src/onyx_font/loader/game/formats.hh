@@ -62,4 +62,28 @@ namespace onyx_font::internal::game {
     bitmap_font load_dyn_v6(std::span<const std::uint8_t> data);
     bool sniff_dyn_sq5(std::span<const std::uint8_t> data) noexcept;
     bitmap_font load_dyn_sq5(std::span<const std::uint8_t> data);
+
+    // Jazz Jackrabbit (jazz.cc)
+    bool sniff_jazz(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_jazz(std::span<const std::uint8_t> data);
+    bool sniff_jazz_c(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_jazz_c(std::span<const std::uint8_t> data);
+
+    // Single games and tools (misc.cc)
+    bool sniff_kort(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_kort(std::span<const std::uint8_t> data);
+    bool sniff_esi(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_esi(std::span<const std::uint8_t> data);
+    bool sniff_dot_writer(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_dot_writer(std::span<const std::uint8_t> data);
+    bool sniff_cent(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_cent(std::span<const std::uint8_t> data);
+    bool sniff_emo(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_emo(std::span<const std::uint8_t> data);
+    bool sniff_mythos(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_mythos(std::span<const std::uint8_t> data);
+    bool sniff_kotb(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_kotb(std::span<const std::uint8_t> data);
+    bool sniff_tran(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_tran(std::span<const std::uint8_t> data);
 }
