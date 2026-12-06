@@ -250,7 +250,7 @@ TEST_SUITE("bitmap_font code map") {
         CHECK_FALSE(font.find_glyph('@').has_value());
         CHECK_FALSE(font.find_glyph('D').has_value());
         CHECK(font.has_glyph('B'));
-        CHECK_FALSE(font.has_glyph(U'Ł'));
+        CHECK_FALSE(font.has_glyph(U'\u0141'));
         CHECK(font.get_spacing('B').b_space == 2);
         CHECK(font.get_spacing_at(2).b_space == 3);
         CHECK(font.get_codes() == std::vector <code_glyph>{{'A', 0}, {'B', 1}, {'C', 2}});

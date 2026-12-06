@@ -140,7 +140,7 @@ TEST_SUITE("game fonts: Westwood") {
         auto too_tall = data;
         too_tall[0x12] = 5; // the font is 5 rows, its glyphs 6
         CHECK_FALSE(decoder("ww_v3").sniff(too_tall));
-        CHECK_THROWS(decoder("ww_v3").load(too_tall));
+        CHECK_THROWS((void)decoder("ww_v3").load(too_tall));
 
         auto unknown = data;
         unknown[2] = 1;
@@ -236,10 +236,10 @@ TEST_SUITE("game fonts: Westwood") {
 
         // Drawn by code point
         auto source = font_source::from_bitmap(font);
-        CHECK(source.has_glyph(U'二'));
+        CHECK(source.has_glyph(U'\u4E8C'));
         std::vector<std::uint8_t> pixels(16 * 16, 0);
         grayscale_target target(pixels.data(), 16, 16);
-        source.rasterize_glyph(U'二', 14.0f, target, 0, static_cast<int>(font.get_metrics().ascent));
+        source.rasterize_glyph(U'\u4E8C', 14.0f, target, 0, static_cast<int>(font.get_metrics().ascent));
         CHECK(std::count(pixels.begin(), pixels.end(), 255) > 0);
     }
 
@@ -250,7 +250,7 @@ TEST_SUITE("game fonts: Westwood") {
         CHECK(decoder("ww_bitfont_unicode").sniff(data));
         put_u16(data, 0x1C + 2 * 0x42, 2); // 'B' shows entry 2 of 1
         CHECK_FALSE(decoder("ww_bitfont_unicode").sniff(data));
-        CHECK_THROWS(decoder("ww_bitfont_unicode").load(data));
+        CHECK_THROWS((void)decoder("ww_bitfont_unicode").load(data));
     }
 
     TEST_CASE("IG D2K: 8-bit glyphs from code 0x21 round to 0x1F, the space a width, a gap from the header") {
@@ -279,7 +279,7 @@ TEST_SUITE("game fonts: Westwood") {
         CHECK(decoder("d2k").sniff(data));
         data.resize(data.size() - 8 - 10); // the space's entry, and half of 0x1F's pixels
         CHECK_FALSE(decoder("d2k").sniff(data));
-        CHECK_THROWS(decoder("d2k").load(data));
+        CHECK_THROWS((void)decoder("d2k").load(data));
     }
 
     TEST_CASE("the baseline is the row where most glyphs' ink ends; inkless glyphs do not vote") {

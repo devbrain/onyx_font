@@ -581,34 +581,34 @@ TEST_SUITE("font_source bitmap codes") {
                                two_wide(2), std::move(builder).build());
         auto source = font_source::from_bitmap(font);
 
-        CHECK(source.has_glyph(U'一'));
-        CHECK(source.has_glyph(U'二'));
-        CHECK_FALSE(source.has_glyph(U'丁'));
+        CHECK(source.has_glyph(U'\u4E00'));
+        CHECK(source.has_glyph(U'\u4E8C'));
+        CHECK_FALSE(source.has_glyph(U'\u4E01'));
         CHECK(source.default_char() == U'?');
-        CHECK(source.get_glyph_metrics(U'一', 2.0f).advance_x == doctest::Approx(2.0f));
+        CHECK(source.get_glyph_metrics(U'\u4E00', 2.0f).advance_x == doctest::Approx(2.0f));
 
         std::uint8_t pixels[4] = {};
         grayscale_target target(pixels, 2, 2);
-        source.rasterize_glyph(U'二', 2.0f, target, 0, 2);
+        source.rasterize_glyph(U'\u4E8C', 2.0f, target, 0, 2);
         CHECK(std::vector <std::uint8_t>(pixels, pixels + 4) == std::vector <std::uint8_t>{255, 0, 0, 255});
 
         // A missing code point draws the default glyph
         std::fill(std::begin(pixels), std::end(pixels), std::uint8_t{0});
-        source.rasterize_glyph(U'丁', 2.0f, target, 0, 2);
+        source.rasterize_glyph(U'\u4E01', 2.0f, target, 0, 2);
         CHECK(std::vector <std::uint8_t>(pixels, pixels + 4) == std::vector <std::uint8_t>{255, 255, 255, 255});
     }
 
     TEST_CASE("a caller's code page does not apply to a font keyed by code point") {
         bitmap_builder builder;
         (void)builder.add_glyph_from_fn(2, 2, [](std::uint16_t, std::uint16_t) { return true; });
-        const bitmap_font font("one", {{U'Ж', 0}}, U'Ж', ' ', two_pixel_metrics(), two_wide(1),
+        const bitmap_font font("one", {{U'\u0416', 0}}, U'\u0416', ' ', two_pixel_metrics(), two_wide(1),
                                std::move(builder).build());
         auto source = font_source::from_bitmap(font);
         code_page page;
-        page.high[0x46] = U'Ж'; // byte 0xC6 shows Zhe
+        page.high[0x46] = U'\u0416'; // byte 0xC6 shows Zhe
         source.set_code_page(page);
-        CHECK(source.has_glyph(U'Ж'));
-        CHECK(source.default_char() == U'Ж');
+        CHECK(source.has_glyph(U'\u0416'));
+        CHECK(source.default_char() == U'\u0416');
     }
 
     TEST_CASE("every value but the transparent one draws as ink") {

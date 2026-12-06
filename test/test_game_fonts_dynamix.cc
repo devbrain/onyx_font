@@ -79,7 +79,7 @@ TEST_SUITE("game fonts: Dynamix") {
             auto other = data;
             other[5] = 0x40;
             CHECK_FALSE(decoder(name).sniff(other));
-            CHECK_THROWS(decoder(name).load(other));
+            CHECK_THROWS((void)decoder(name).load(other));
             // Neither is a size that is not whole rows
             CHECK_FALSE(decoder(name).sniff(std::vector<std::uint8_t>(data.begin(), data.end() - 1)));
         }
@@ -170,9 +170,9 @@ TEST_SUITE("game fonts: Dynamix") {
         // LZW, 9-bit codes 00 00 08 FF 104: the last is the entry being made (FF FF)
         check_glyph(decoder("dyn_v4").load(file(2, {0x00, 0x00, 0x20, 0xF8, 0x47, 0x10})), U'A', block, 3);
         // A code past the entry being made is no LZW
-        CHECK_THROWS(decoder("dyn_v4").load(file(2, {0x00, 0x00, 0x20, 0xF8, 0x57, 0x10})));
+        CHECK_THROWS((void)decoder("dyn_v4").load(file(2, {0x00, 0x00, 0x20, 0xF8, 0x57, 0x10})));
         // An RLE run of nothing
-        CHECK_THROWS(decoder("dyn_v4").load(file(1, {0x03, 0x00, 0x00, 0x08, 0x80, 0xFF})));
+        CHECK_THROWS((void)decoder("dyn_v4").load(file(1, {0x03, 0x00, 0x00, 0x08, 0x80, 0xFF})));
     }
 
     TEST_CASE("DYN v4 LZW: the dictionary fills, codes grow to 12 bits, resets pad their block") {
@@ -194,7 +194,7 @@ TEST_SUITE("game fonts: Dynamix") {
             data.resize(data.size() - 3);
             put_u32(data, 4, static_cast<std::uint32_t>(data.size() - 8));
             CHECK_FALSE(decoder("dyn_v4").sniff(data));
-            CHECK_THROWS(decoder("dyn_v4").load(data));
+            CHECK_THROWS((void)decoder("dyn_v4").load(data));
         }
         auto data = write_dyn_v4v5(syms, 0x20, 7, 6, 0, dyn_packing::none, false, false);
         auto unknown = data;
