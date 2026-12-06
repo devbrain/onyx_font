@@ -97,7 +97,7 @@ namespace onyx_font {
         void set_code_page(std::optional<code_page> page);
 
         /// Rasterize a TTF font without antialiasing, hinted for 1-bit pixels (as Windows 95 drew TrueType
-        /// text); bitmap and vector fonts are 1-bit already
+        /// text). Bitmap fonts are 1-bit already; vector fonts draw antialiased strokes, which this leaves alone.
         void set_monochrome(bool on);
 
         [[nodiscard]] font_source_type type() const;
