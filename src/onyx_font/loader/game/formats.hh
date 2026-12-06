@@ -1,0 +1,47 @@
+//
+// Created by igor on 06/12/2026.
+//
+// The game font formats (ported from Nyerguds' Westwood Font Editor 1.15, WTFPL).
+//
+
+#pragma once
+
+#include <onyx_font/bitmap_font.hh>
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+namespace onyx_font::internal::game {
+
+    /// One game font format, as font_registry offers it.
+    struct game_format {
+        std::string_view name;                          ///< Decoder name ("ww_v3")
+        std::string_view title;                         ///< The fonts' name (WWFontEditor's type name)
+        std::span<const std::string_view> extensions;   ///< Lowercase, with the dot
+        bool auto_detect;                               ///< false: recognised by sizes random data can match
+        bool (*sniff)(std::span<const std::uint8_t> data) noexcept;
+        bitmap_font (*load)(std::span<const std::uint8_t> data);
+    };
+
+    /// Every game format, in WWFontEditor's detection order: signatures first, size checks last.
+    [[nodiscard]] std::span<const game_format> game_formats() noexcept;
+
+    // Westwood Studios (westwood.cc)
+    bool sniff_ww_v1(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_ww_v1(std::span<const std::uint8_t> data);
+    bool sniff_ww_v2(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_ww_v2(std::span<const std::uint8_t> data);
+    bool sniff_ww_v3(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_ww_v3(std::span<const std::uint8_t> data);
+    bool sniff_ww_v4(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_ww_v4(std::span<const std::uint8_t> data);
+    bool sniff_ww_bitfont(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_ww_bitfont(std::span<const std::uint8_t> data);
+    bool sniff_ww_bitfont_nox(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_ww_bitfont_nox(std::span<const std::uint8_t> data);
+    bool sniff_ww_bitfont_unicode(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_ww_bitfont_unicode(std::span<const std::uint8_t> data);
+    bool sniff_d2k(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_d2k(std::span<const std::uint8_t> data);
+}

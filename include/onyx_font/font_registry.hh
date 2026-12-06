@@ -148,7 +148,8 @@ namespace onyx_font {
          * @brief Find a bitmap decoder that can handle the data.
          *
          * Iterates through registered bitmap decoders and returns the
-         * first one whose sniff() method returns true.
+         * first one whose sniff() method returns true. Decoders whose
+         * auto_detect() is false are skipped: they load by name.
          *
          * @param data Raw file data to examine
          * @return Pointer to decoder, or nullptr if none found

@@ -122,6 +122,18 @@ namespace onyx_font {
         [[nodiscard]] virtual bool sniff(std::span<const std::uint8_t> data) const noexcept = 0;
 
         /**
+         * @brief Whether font_registry may pick this decoder by sniffing.
+         *
+         * Formats without a signature, recognised only by sizes that random
+         * data can match (some game fonts are told by their file size alone),
+         * return false: font_registry::find_bitmap_decoder(data) skips them,
+         * and they load by name (find_bitmap_decoder(name)).
+         *
+         * @return true unless overridden
+         */
+        [[nodiscard]] virtual bool auto_detect() const noexcept { return true; }
+
+        /**
          * @brief Enumerate fonts in the container.
          *
          * Parse the container structure and return metadata for each

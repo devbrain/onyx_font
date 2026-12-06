@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "loader/loaders.hh"
+#include "loader/game/formats.hh"
 
 #if defined(ONYX_FONT_HAS_LOADER_FON)
 #include <libexe/libexe.hpp>
@@ -275,6 +276,52 @@ namespace onyx_font {
                 THROW_IF(index != 0, std::out_of_range, "GEM fonts contain only one font");
                 return internal::gem_font_loader::load(data);
             }
+        };
+
+        // A game font format (see loader/game/formats.hh): one font per file
+        class game_font_decoder_impl : public bitmap_font_decoder {
+        public:
+            explicit game_font_decoder_impl(const internal::game::game_format& format) noexcept
+                : m_format(format) {
+            }
+
+            [[nodiscard]] std::string_view name() const noexcept override {
+                return m_format.name;
+            }
+
+            [[nodiscard]] std::span<const std::string_view> extensions() const noexcept override {
+                return m_format.extensions;
+            }
+
+            [[nodiscard]] bool sniff(std::span<const std::uint8_t> data) const noexcept override {
+                return m_format.sniff(data);
+            }
+
+            [[nodiscard]] bool auto_detect() const noexcept override {
+                return m_format.auto_detect;
+            }
+
+            [[nodiscard]] std::vector<font_entry> enumerate(
+                std::span<const std::uint8_t> data) const override {
+                const auto font = m_format.load(data);
+                font_entry entry;
+                entry.name = std::string(m_format.title);
+                entry.type = font_type::BITMAP;
+                entry.pixel_height = font.get_metrics().pixel_height;
+                entry.weight = 400;
+                entry.italic = false;
+                return {entry};
+            }
+
+            [[nodiscard]] bitmap_font load(
+                std::span<const std::uint8_t> data,
+                std::size_t index) const override {
+                THROW_IF(index != 0, std::out_of_range, m_format.title, "files contain only one font");
+                return m_format.load(data);
+            }
+
+        private:
+            const internal::game::game_format& m_format;
         };
 
 #if defined(ONYX_FONT_HAS_LOADER_FON)
@@ -712,6 +759,9 @@ namespace onyx_font {
 #if defined(ONYX_FONT_HAS_LOADER_FON)
         m_impl->bitmap_decoders.push_back(std::make_unique<win_bitmap_fon_decoder_impl>());
 #endif
+        for (const auto& format : internal::game::game_formats()) {
+            m_impl->bitmap_decoders.push_back(std::make_unique<game_font_decoder_impl>(format));
+        }
 
         // Vector decoders
         m_impl->vector_decoders.push_back(std::make_unique<bgi_font_decoder_impl>());
@@ -761,7 +811,7 @@ namespace onyx_font {
         std::span<const std::uint8_t> data) const noexcept {
         std::lock_guard<std::mutex> lock(m_impl->mutex);
         for (const auto& dec : m_impl->bitmap_decoders) {
-            if (dec->sniff(data)) {
+            if (dec->auto_detect() && dec->sniff(data)) {
                 return dec.get();
             }
         }

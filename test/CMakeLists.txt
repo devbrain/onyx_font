@@ -34,6 +34,10 @@ add_executable(onyxfont_unittest
     test_text_rendering.cc
     test_font_converter.cc
     test_charset.cc
+
+    # Game fonts (Westwood Font Editor's formats)
+    game_font_writers.hh
+    test_game_fonts_westwood.cc
 )
 
 target_link_libraries(onyxfont_unittest

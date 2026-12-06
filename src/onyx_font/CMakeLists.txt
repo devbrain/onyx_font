@@ -107,6 +107,13 @@ target_sources(onyx_font PRIVATE
     loader/bgi_fon.cc
     loader/gem_fon.cc
 
+    # Game fonts, ported from Nyerguds' Westwood Font Editor
+    loader/game/game_font.cc
+    loader/game/game_font.hh
+    loader/game/formats.cc
+    loader/game/formats.hh
+    loader/game/westwood.cc
+
     utils/bitmap_glyphs_storage.cc
     ${PROJECT_SOURCE_DIR}/include/onyx_font/utils/bitmap_glyphs_storage.hh
 
