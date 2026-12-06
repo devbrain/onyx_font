@@ -86,6 +86,9 @@ namespace onyx_font {
      * - width(): Return the target width
      * - height(): Return the target height
      *
+     * The rasterizers (font_source, text_rasterizer) only call put_pixel / put_span for pixels inside
+     * [0, width()) x [0, height()), so a target need not check bounds itself.
+     *
      * @tparam T Type to check against the concept
      *
      * @section concept_example Implementing a Custom Target

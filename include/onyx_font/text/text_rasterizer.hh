@@ -386,6 +386,10 @@ namespace onyx_font {
          */
         template<raster_target Target>
         void draw_glyph_decorations(char32_t codepoint, Target& target, int x, int y) const;
+
+        /// The underline and strikethrough rows over [x_begin, x_end) for the baseline y, inside the target
+        template<raster_target Target>
+        void draw_decoration_span(Target& target, int x_begin, int x_end, int y) const;
     };
 
     // Template implementations
@@ -499,104 +503,66 @@ namespace onyx_font {
     template<raster_target Target>
     void text_rasterizer::draw_glyph_decorations(char32_t codepoint, Target& target,
                                                   int x, int y) const {
-        if (!m_render_style.is_underlined() && !m_render_style.is_strikethrough()) {
+        if (!m_render_style.needs_decorations()) {
             return;
         }
-
-        // Get glyph advance width for decoration span
-        auto glyph_m = m_source.get_glyph_metrics(codepoint, m_size);
-        int advance = static_cast<int>(std::ceil(glyph_m.advance_x));
-        if (advance <= 0) {
-            return;
-        }
-
-        auto metrics = get_metrics();
-
-        // Calculate thickness
-        int thickness = m_render_style.underline_thickness;
-        if (thickness <= 0) {
-            thickness = calc_decoration_thickness(m_size);
-        }
-
-        // Draw underline
-        if (m_render_style.is_underlined()) {
-            int offset = m_render_style.underline_offset;
-            if (offset == 0) {
-                offset = calc_underline_offset(metrics.descent);
-            }
-
-            int line_y = y + offset;
-            for (int t = 0; t < thickness; ++t) {
-                for (int px = x; px < x + advance; ++px) {
-                    target.put_pixel(px, line_y + t, 255);
-                }
-            }
-        }
-
-        // Draw strikethrough
-        if (m_render_style.is_strikethrough()) {
-            int offset = m_render_style.strikethrough_offset;
-            if (offset == 0) {
-                offset = calc_strikethrough_offset(metrics.ascent);
-            }
-
-            int line_y = y + offset;
-            for (int t = 0; t < thickness; ++t) {
-                for (int px = x; px < x + advance; ++px) {
-                    target.put_pixel(px, line_y + t, 255);
-                }
-            }
+        // This glyph's part of the lines: its advance
+        const int advance = static_cast<int>(std::ceil(m_source.get_glyph_metrics(codepoint, m_size).advance_x));
+        if (advance > 0) {
+            draw_decoration_span(target, x, x + advance, y);
         }
     }
 
     template<raster_target Target>
     void text_rasterizer::draw_decorations(Target& target, int x, int y, float width) const {
-        if (width <= 0) {
+        if (!m_render_style.needs_decorations() || width <= 0) {
+            return;
+        }
+        draw_decoration_span(target, x, x + static_cast<int>(std::round(width)), y);
+    }
+
+    template<raster_target Target>
+    void text_rasterizer::draw_decoration_span(Target& target, int x_begin, int x_end, int y) const {
+        const int target_w = static_cast<int>(target.width());
+        const int target_h = static_cast<int>(target.height());
+        const int x0 = std::max(x_begin, 0);
+        const int x1 = std::min(x_end, target_w);
+        if (x0 >= x1) {
             return;
         }
 
-        auto metrics = get_metrics();
-        int line_end = x + static_cast<int>(std::round(width));
+        const auto fill_rows = [&](int top, int rows) {
+            for (int row = std::max(top, 0); row < std::min(top + rows, target_h); ++row) {
+                for (int px = x0; px < x1; ++px) {
+                    target.put_pixel(px, row, 255);
+                }
+            }
+        };
 
-        // Calculate thickness (auto if 0)
+        const auto metrics = get_metrics();
         int thickness = m_render_style.underline_thickness;
         if (thickness <= 0) {
             thickness = calc_decoration_thickness(m_size);
         }
 
-        // Draw underline
         if (m_render_style.is_underlined()) {
             int offset = m_render_style.underline_offset;
             if (offset == 0) {
                 offset = calc_underline_offset(metrics.descent);
             }
-
-            int line_y = y + offset;
-            for (int t = 0; t < thickness; ++t) {
-                for (int px = x; px < line_end; ++px) {
-                    target.put_pixel(px, line_y + t, 255);
-                }
-            }
+            fill_rows(y + offset, thickness);
         }
 
-        // Draw strikethrough
         if (m_render_style.is_strikethrough()) {
             int st_thickness = m_render_style.strikethrough_thickness;
             if (st_thickness <= 0) {
                 st_thickness = thickness; // Same as underline
             }
-
             int offset = m_render_style.strikethrough_offset;
             if (offset == 0) {
                 offset = calc_strikethrough_offset(metrics.ascent);
             }
-
-            int line_y = y + offset;
-            for (int t = 0; t < st_thickness; ++t) {
-                for (int px = x; px < line_end; ++px) {
-                    target.put_pixel(px, line_y + t, 255);
-                }
-            }
+            fill_rows(y + offset, st_thickness);
         }
     }
 

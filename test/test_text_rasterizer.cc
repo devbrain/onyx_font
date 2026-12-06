@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -614,5 +615,70 @@ TEST_SUITE("text_rasterizer") {
         const auto extents = raster.measure_wrapped(text, max_width);
         CHECK(extents.width == doctest::Approx(widest));
         CHECK(extents.height == doctest::Approx(4.0f * raster.line_height()));
+    }
+
+    TEST_CASE("decorations write only inside the target") {
+        auto data = test_data::load_fon_helva();
+        auto font = font_factory::load_bitmap(data, 0);
+        text_rasterizer raster(font_source::from_bitmap(font));
+        render_style style;
+        style.style = text_style::underline | text_style::strikethrough;
+        style.underline_thickness = 2;
+        raster.set_style(style);
+
+        // Counts the writes outside a 30x12 target
+        struct counting_target {
+            int outside = 0;
+            int inside = 0;
+            void put_pixel(int x, int y, std::uint8_t) {
+                (x < 0 || y < 0 || x >= 30 || y >= 12 ? outside : inside)++;
+            }
+            [[nodiscard]] int width() const { return 30; }
+            [[nodiscard]] int height() const { return 12; }
+        };
+        // The text runs off the left and right edges; its underline below the bottom one
+        for (const int x : {-25, 10}) {
+            for (const int y : {6, 11}) {
+                CAPTURE(x);
+                CAPTURE(y);
+                counting_target target;
+                (void)raster.rasterize_text("Hello World", target, x, y);
+                CHECK(target.outside == 0);
+                CHECK(target.inside > 0);
+            }
+        }
+    }
+
+    TEST_CASE("a glyph's strikethrough is as thick as the text's") {
+        auto data = test_data::load_fon_helva();
+        auto font = font_factory::load_bitmap(data, 0);
+        text_rasterizer raster(font_source::from_bitmap(font));
+        render_style style;
+        style.style = text_style::strikethrough;
+        style.underline_thickness = 1;
+        style.strikethrough_thickness = 3;
+        raster.set_style(style);
+
+        // A space draws no ink of its own: what is drawn is the strikethrough
+        const auto rows_drawn = [&raster](bool whole_text) {
+            std::vector<std::uint8_t> buffer(40 * 40, 0);
+            grayscale_target target(buffer.data(), 40, 40);
+            if (whole_text) {
+                (void)raster.rasterize_text(" ", target, 5, 30);
+            } else {
+                raster.rasterize_glyph(U' ', target, 5, 30);
+            }
+            int rows = 0;
+            for (int y = 0; y < 40; ++y) {
+                bool any = false;
+                for (int x = 0; x < 40; ++x) {
+                    any = any || buffer[static_cast<std::size_t>(y * 40 + x)] != 0;
+                }
+                rows += any ? 1 : 0;
+            }
+            return rows;
+        };
+        CHECK(rows_drawn(false) == 3);
+        CHECK(rows_drawn(true) == 3);
     }
 }
