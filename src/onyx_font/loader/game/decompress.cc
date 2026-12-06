@@ -93,14 +93,15 @@ namespace onyx_font::internal::game {
         unsigned code_size = 0;
         unsigned cache_bits = 0; // bits read in the current block of 8 codes
         bool full = false;
-        std::optional<unsigned> prev; // the code before, none at the start and after a reset
+        constexpr unsigned no_code = ~0u;
+        unsigned prev = no_code; // the code before; none at the start and after a reset
         const auto reset = [&] {
             dict_size = first_entry;
             dict_max = 0x200;
             code_size = 9;
             cache_bits = 0;
             full = false;
-            prev.reset();
+            prev = no_code;
         };
 
         std::vector<std::uint8_t> string; // the bytes of the current code
@@ -136,20 +137,20 @@ namespace onyx_font::internal::game {
                 spell(code);
             } else {
                 // The entry being made: the code before and its own first byte
-                packed.require(code == dict_size && prev.has_value(), "LZW code", code, "is not in the dictionary of",
+                packed.require(code == dict_size && prev != no_code, "LZW code", code, "is not in the dictionary of",
                                dict_size, "entries");
-                spell(*prev);
+                spell(prev);
                 string.push_back(string.front());
             }
             const auto take = std::min(string.size(), size - out.size());
             out.insert(out.end(), string.begin(), string.begin() + static_cast<std::ptrdiff_t>(take));
 
-            if (prev && !full) {
+            if (prev != no_code && !full) {
                 if (dict_size == dict_max && code_size == max_bits) {
                     full = true;
                 } else {
-                    const auto& before = dict[*prev];
-                    dict[dict_size] = {static_cast<std::uint16_t>(*prev), before.first, string.front(), before.length + 1};
+                    const auto& before = dict[prev];
+                    dict[dict_size] = {static_cast<std::uint16_t>(prev), before.first, string.front(), before.length + 1};
                     ++dict_size;
                     cache_bits = 0;
                     if (dict_size == dict_max && code_size < max_bits) {
