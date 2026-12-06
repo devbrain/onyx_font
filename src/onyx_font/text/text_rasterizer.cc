@@ -40,7 +40,6 @@ glyph_metrics text_rasterizer::measure_glyph(char32_t codepoint) const {
     auto metrics = m_source.get_glyph_metrics(codepoint, m_size);
     auto font_metrics = get_metrics();
 
-    const bool is_styled = m_render_style.needs_glyph_transform();
     const bool is_ttf = (m_source.type() == font_source_type::outline);
 
     // Adjust metrics for bold style (increases width)
@@ -65,27 +64,6 @@ glyph_metrics text_rasterizer::measure_glyph(char32_t codepoint) const {
         // The extra width needed is approximately shear * ascent
         float shear_extra = shear * font_metrics.ascent;
         metrics.width += shear_extra;
-    }
-
-    // For TTF glyphs, add extra padding because FreeType's actual rendered
-    // size may differ slightly from STB-based metrics due to hinting differences.
-    // We add padding to both dimensions and adjust bearing_y so the glyph
-    // has room at the top of the buffer.
-    if (is_ttf) {
-        // Base padding for hinting differences (1px top, 1px bottom, 2px sides)
-        float top_padding = 1.0f;
-        float bottom_padding = 1.0f;
-        metrics.width += 2.0f;
-        metrics.height += top_padding + bottom_padding;
-        metrics.bearing_y += top_padding;  // Move baseline down to make room at top
-
-        // Additional padding for styled glyphs
-        if (is_styled) {
-            float extra_padding = 2.0f;
-            metrics.width += extra_padding;
-            metrics.height += extra_padding;
-            metrics.bearing_y += extra_padding / 2.0f;  // Center the extra space
-        }
     }
 
     // If decorations are enabled, adjust metrics to include decoration space

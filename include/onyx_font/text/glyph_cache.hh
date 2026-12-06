@@ -83,6 +83,8 @@
 #include <unordered_map>
 #include <vector>
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <stdexcept>
 
 namespace onyx_font {
@@ -95,8 +97,8 @@ namespace onyx_font {
     struct cached_glyph {
         int atlas_index = 0;   ///< Index of atlas containing this glyph
         glyph_rect rect;       ///< Position and size within the atlas
-        float bearing_x = 0;   ///< Left side bearing (pen to glyph left edge)
-        float bearing_y = 0;   ///< Top side bearing (baseline to glyph top)
+        float bearing_x = 0;   ///< Pen to the picture's left edge, in whole pixels
+        float bearing_y = 0;   ///< Baseline up to the picture's top edge, in whole pixels
         float advance_x = 0;   ///< Horizontal advance to next glyph
     };
 
@@ -377,29 +379,95 @@ namespace onyx_font {
             m_row_height = 0;
         }
 
+        /// A glyph's pixels, and where they lie relative to the pen on the baseline (y down)
+        struct glyph_ink {
+            int left = 0;   ///< Pen to the left edge of the pixels
+            int top = 0;    ///< Baseline to the top edge of the pixels (negative above it)
+            int w = 0;
+            int h = 0;
+            std::vector<uint8_t> pixels; ///< w x h coverage values
+        };
+
+        /**
+         * @brief Draw a glyph and keep the pixels it covers.
+         *
+         * Its place is taken from what is drawn, not from its metrics: those only estimate where styled,
+         * decorated and antialiased glyphs reach. The glyph is drawn around the pen into a scratch area made from
+         * the metrics' box plus a margin; while its pixels touch the area's edge, the margin doubles and it is
+         * drawn again, so nothing is cut off. An area grown past four atlas pages gives up: such a glyph cannot
+         * be cached whole anyway.
+         */
+        glyph_ink rasterize_ink(char32_t codepoint, const glyph_metrics& metrics) const {
+            const int box_left = static_cast<int>(std::floor(metrics.bearing_x));
+            const int box_top = -static_cast<int>(std::ceil(metrics.bearing_y));
+            const int box_w = std::max(0, static_cast<int>(std::ceil(metrics.width)));
+            const int box_h = std::max(0, static_cast<int>(std::ceil(metrics.height)));
+            const int limit = 4 * m_config.atlas_size;
+            int margin = std::max(4, static_cast<int>(std::ceil(m_rasterizer.size() / 4.0f)));
+
+            for (;;) {
+                const int left = box_left - margin;
+                const int top = box_top - margin;
+                const int w = box_w + 2 * margin;
+                const int h = box_h + 2 * margin;
+                std::vector<uint8_t> area(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), 0);
+                grayscale_max_target target(area.data(), w, h);
+                m_rasterizer.rasterize_glyph(codepoint, target, -left, -top);
+
+                int min_x = w, min_y = h, max_x = -1, max_y = -1;
+                for (int y = 0; y < h; ++y) {
+                    for (int x = 0; x < w; ++x) {
+                        if (area[static_cast<std::size_t>(y) * static_cast<std::size_t>(w) +
+                                 static_cast<std::size_t>(x)] != 0) {
+                            min_x = std::min(min_x, x);
+                            min_y = std::min(min_y, y);
+                            max_x = std::max(max_x, x);
+                            max_y = std::max(max_y, y);
+                        }
+                    }
+                }
+                if (max_x < 0) {
+                    return {}; // nothing drawn
+                }
+                const bool touches_edge = min_x == 0 || min_y == 0 || max_x == w - 1 || max_y == h - 1;
+                if (touches_edge && w < limit && h < limit) {
+                    margin *= 2;
+                    continue;
+                }
+
+                glyph_ink ink;
+                ink.left = left + min_x;
+                ink.top = top + min_y;
+                ink.w = max_x - min_x + 1;
+                ink.h = max_y - min_y + 1;
+                ink.pixels.resize(static_cast<std::size_t>(ink.w) * static_cast<std::size_t>(ink.h));
+                for (int y = 0; y < ink.h; ++y) {
+                    const auto* row = area.data() + static_cast<std::size_t>(min_y + y) * static_cast<std::size_t>(w) +
+                                      static_cast<std::size_t>(min_x);
+                    std::copy(row, row + ink.w,
+                              ink.pixels.begin() + static_cast<std::ptrdiff_t>(y) * ink.w);
+                }
+                return ink;
+            }
+        }
+
         /// Rasterize and cache a single glyph
         cached_glyph& cache_glyph(char32_t codepoint) {
-            // Get glyph metrics
-            auto metrics = m_rasterizer.measure_glyph(codepoint);
+            const auto metrics = m_rasterizer.measure_glyph(codepoint);
+            const glyph_ink ink = rasterize_ink(codepoint, metrics);
 
-            // Validate and clamp dimensions
-            int glyph_w = static_cast<int>(std::ceil(metrics.width));
-            int glyph_h = static_cast<int>(std::ceil(metrics.height));
+            cached_glyph glyph;
+            glyph.advance_x = metrics.advance_x;
 
-            // Clamp to reasonable bounds
-            glyph_w = std::clamp(glyph_w, 0, m_config.atlas_size);
-            glyph_h = std::clamp(glyph_h, 0, m_config.atlas_size);
-
-            // Handle zero-size glyphs (like space)
-            if (glyph_w <= 0 || glyph_h <= 0) {
-                cached_glyph glyph;
-                glyph.atlas_index = 0;
-                glyph.rect = {0, 0, 0, 0};
-                glyph.bearing_x = metrics.bearing_x;
-                glyph.bearing_y = metrics.bearing_y;
-                glyph.advance_x = metrics.advance_x;
+            // A glyph that draws nothing (a space) has no picture, only its advance
+            if (ink.w == 0 || ink.h == 0) {
                 return m_cache.emplace(codepoint, glyph).first->second;
             }
+
+            // The picture must fit an empty page inside its padding; a larger glyph keeps its top-left part
+            const int max_side = std::max(1, m_config.atlas_size - 2 * m_config.padding);
+            const int glyph_w = std::min(ink.w, max_side);
+            const int glyph_h = std::min(ink.h, max_side);
 
             int padded_w = glyph_w + m_config.padding;
             int padded_h = glyph_h + m_config.padding;
@@ -421,32 +489,19 @@ namespace onyx_font {
             int glyph_x = m_pack_x;
             int glyph_y = m_pack_y;
 
-            // Rasterize glyph to temporary buffer
-            std::vector<uint8_t> buffer(
-                static_cast<std::size_t>(glyph_w) * static_cast<std::size_t>(glyph_h), 0);
-            grayscale_target target(buffer.data(), glyph_w, glyph_h);
-
-            // Rasterize at position (0, bearing_y) so glyph is at top of buffer
-            int baseline_y = static_cast<int>(std::ceil(metrics.bearing_y));
-            m_rasterizer.rasterize_glyph(codepoint, target, 0, baseline_y);
-
-            // Copy to atlas
             m_atlases[static_cast<std::size_t>(atlas_index)].write_alpha(
                 glyph_x, glyph_y, glyph_w, glyph_h,
-                buffer.data(), glyph_w
+                ink.pixels.data(), ink.w
             );
 
             // Update packing state
             m_pack_x += padded_w;
             m_row_height = std::max(m_row_height, padded_h);
 
-            // Create cached glyph entry
-            cached_glyph glyph;
             glyph.atlas_index = atlas_index;
             glyph.rect = {glyph_x, glyph_y, glyph_w, glyph_h};
-            glyph.bearing_x = metrics.bearing_x;
-            glyph.bearing_y = metrics.bearing_y;
-            glyph.advance_x = metrics.advance_x;
+            glyph.bearing_x = static_cast<float>(ink.left);
+            glyph.bearing_y = static_cast<float>(-ink.top);
 
             return m_cache.emplace(codepoint, glyph).first->second;
         }

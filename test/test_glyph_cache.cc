@@ -6,11 +6,90 @@
 
 #include <doctest/doctest.h>
 #include <onyx_font/text/glyph_cache.hh>
+#include <onyx_font/text/text_renderer.hh>
 #include <onyx_font/font_factory.hh>
+#include <onyx_font/utils/bitmap_glyphs_storage.hh>
 #include "test_data.hh"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 using namespace onyx_font;
 using namespace onyx_font::test;
+
+namespace {
+    constexpr int canvas_w = 400;
+    constexpr int canvas_h = 120;
+
+    // A bitmap font whose 'A' starts one pixel left of the pen (ABC spacing A = -1, B = 3, C = 2) and
+    // whose 'B' is a lone bottom row; 'C' is blank
+    bitmap_font abc_font() {
+        bitmap_builder builder;
+        (void)builder.add_glyph_from_fn(3, 4, [](auto, auto) { return true; });
+        (void)builder.add_glyph_from_fn(2, 4, [](auto, auto y) { return y == 3; });
+        (void)builder.add_glyph_from_fn(2, 4, [](auto, auto) { return false; });
+        auto storage = std::move(builder).build();
+        std::vector<glyph_spacing> spacing(3);
+        spacing[0] = {std::int16_t{-1}, std::uint16_t{3}, std::int16_t{2}};
+        font_metrics m;
+        m.ascent = 3;
+        m.pixel_height = 4;
+        m.avg_width = 2;
+        return {"abc", 'A', 'C', 'B', 'C', m, std::move(spacing), std::move(storage)};
+    }
+
+    // The text as the rasterizer draws it straight into a buffer, pen at (x, baseline y)
+    using source_factory = std::function<font_source()>;
+
+    std::vector<std::uint8_t> rasterized(const source_factory& make, float size, const render_style& style,
+                                         std::string_view text, int x, int y) {
+        text_rasterizer raster(make());
+        raster.set_size(size);
+        raster.set_style(style);
+        std::vector<std::uint8_t> out(canvas_w * canvas_h, 0);
+        grayscale_max_target target(out.data(), canvas_w, canvas_h);
+        (void)raster.rasterize_text(text, target, x, y);
+        return out;
+    }
+
+    // The same text drawn from a glyph cache: each cached picture copied to its place
+    std::vector<std::uint8_t> cached(const source_factory& make, float size, const render_style& style,
+                                     std::string_view text, int x, int y) {
+        glyph_cache_config config;
+        config.atlas_size = 128; // small pages, so the text spans several
+        glyph_cache<memory_atlas> cache(make(), size, config);
+        cache.set_style(style);
+        text_renderer<memory_atlas> renderer(cache);
+        std::vector<std::uint8_t> out(canvas_w * canvas_h, 0);
+        renderer.draw_baseline(text, static_cast<float>(x), static_cast<float>(y),
+            [&out](const memory_atlas& atlas, glyph_rect src, float dst_x, float dst_y) {
+                const int left = static_cast<int>(std::lround(dst_x));
+                const int top = static_cast<int>(std::lround(dst_y));
+                for (int gy = 0; gy < src.h; ++gy) {
+                    for (int gx = 0; gx < src.w; ++gx) {
+                        const int px = left + gx;
+                        const int py = top + gy;
+                        if (px < 0 || px >= canvas_w || py < 0 || py >= canvas_h) continue;
+                        auto& p = out[static_cast<std::size_t>(py * canvas_w + px)];
+                        p = std::max(p, atlas.pixel(src.x + gx, src.y + gy));
+                    }
+                }
+            });
+        return out;
+    }
+
+    void check_cache_draws_as_rasterizer(const source_factory& make, float size, const render_style& style,
+                                         std::string_view text) {
+        const auto expected = rasterized(make, size, style, text, 20, 80);
+        CHECK(std::any_of(expected.begin(), expected.end(), [](std::uint8_t p) { return p != 0; }));
+        CHECK(cached(make, size, style, text, 20, 80) == expected);
+    }
+}
 
 TEST_SUITE("glyph_cache") {
 
@@ -253,5 +332,43 @@ TEST_SUITE("glyph_cache") {
 
         // 'A' typically has positive bearing_y (extends above baseline)
         CHECK(glyph_A.bearing_y > 0);
+    }
+
+    TEST_CASE("cached glyphs draw what the rasterizer draws: a bitmap font with ink left of the pen") {
+        const auto font = abc_font();
+        check_cache_draws_as_rasterizer([&font] { return font_source::from_bitmap(font); }, 4.0f, {}, "ABACAB");
+    }
+
+    TEST_CASE("cached glyphs draw what the rasterizer draws: a Windows bitmap font") {
+        const auto data = test_data::load_fon_helva();
+        const auto font = font_factory::load_bitmap(data, 0);
+        check_cache_draws_as_rasterizer([&font] { return font_source::from_bitmap(font); }, 12.0f, {}, "Hijxy (fW), Tg!");
+    }
+
+    TEST_CASE("cached glyphs draw what the rasterizer draws: a vector font, plain and styled") {
+        const auto data = test_data::load_bgi_litt();
+        const auto font = font_factory::load_vector(data, 0);
+        const auto source = [&font] { return font_source::from_vector(font); };
+        check_cache_draws_as_rasterizer(source, 30.0f, {}, "Hijxy (fW), Tg!");
+        render_style bold_italic;
+        bold_italic.style = text_style::bold | text_style::italic;
+        check_cache_draws_as_rasterizer(source, 30.0f, bold_italic, "Hijxy (fW), Tg!");
+    }
+
+    TEST_CASE("cached glyphs draw what the rasterizer draws: TrueType, plain, monochrome and styled") {
+        REQUIRE(test_data::file_exists(test_data::ttf_arial()));
+        const auto data = test_data::load_ttf_arial();
+        const auto source = [&data] { return font_source::from_ttf_bytes(data); };
+        REQUIRE(source().is_valid());
+        check_cache_draws_as_rasterizer(source, 24.0f, {}, "Hijxy (fW), Tg!");
+        render_style bold_italic;
+        bold_italic.style = text_style::bold | text_style::italic;
+        check_cache_draws_as_rasterizer(source, 24.0f, bold_italic, "Hijxy (fW), Tg!");
+        const auto monochrome = [&data] {
+            auto s = font_source::from_ttf_bytes(data);
+            s.set_monochrome(true);
+            return s;
+        };
+        check_cache_draws_as_rasterizer(monochrome, 13.0f, {}, "Hijxy (fW), Tg!");
     }
 }
