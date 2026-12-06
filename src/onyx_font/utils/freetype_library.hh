@@ -93,7 +93,8 @@ namespace onyx_font::detail {
         if (!face || !(pixel_height > 0.0f)) {
             return false;
         }
-        auto char_size = static_cast<FT_F26Dot6>(std::lround(static_cast<double>(pixel_height) * 64.0));
+        // FT_F26Dot6 is FreeType's `signed long`, what lround returns
+        FT_F26Dot6 char_size = std::lround(static_cast<double>(pixel_height) * 64.0);
         if (wants_whole_pixels_per_em(face)) {
             char_size = (char_size + 32) & ~FT_F26Dot6{63}; // FreeType's own rounding of a ppem
         }

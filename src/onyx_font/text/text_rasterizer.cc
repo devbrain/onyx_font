@@ -162,10 +162,11 @@ std::vector<std::string_view> text_rasterizer::wrap_lines(std::string_view text,
 
     std::size_t pos = 0;
     while (pos < text.size()) {
-        const auto [cp, bytes] = utf8_decode_one(text.substr(pos));
-        if (bytes == 0) {
+        const auto [cp, consumed] = utf8_decode_one(text.substr(pos));
+        if (consumed == 0) {
             break;
         }
+        const auto bytes = static_cast<std::size_t>(consumed); // 1-4
         if (cp == '\n') {
             end_line(pos);
             start_line(pos + bytes);

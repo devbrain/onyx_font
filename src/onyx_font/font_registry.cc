@@ -50,8 +50,8 @@ namespace onyx_font {
         bool is_fnt_file(std::span<const uint8_t> data) {
             if (data.size() < 6) return false;
 
-            uint16_t version = static_cast<uint16_t>(data[0]) |
-                              (static_cast<uint16_t>(data[1]) << 8);
+            // The shift promotes to int: the whole is narrowed back
+            const auto version = static_cast<uint16_t>(data[0] | (data[1] << 8));
 
             if (version != FNT_VERSION_1 && version != FNT_VERSION_2 && version != FNT_VERSION_3) {
                 return false;
