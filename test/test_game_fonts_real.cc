@@ -3,7 +3,8 @@
 //
 // Game fonts as the games shipped them. Every glyph of these fonts matches a decoder written
 // separately (Lands of Lore: from the format's header layout; Jazz Jackrabbit: the way OpenJazz
-// reads the files), and the glyphs checked here were checked by eye.
+// reads the files; Dune 2000: the way Westwood Font Editor reads them), and the glyphs checked
+// here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -361,6 +362,88 @@ TEST_SUITE("game fonts: real files") {
             "..0F0F0F0F0F0F..",
             "................",
             "................",
+        });
+    }
+
+    TEST_CASE("Dune 2000 FONT.FNT: IG D2K in one colour, codes from 0x21 round to 0x1F, one pixel apart") {
+        const auto data = game_file("dune_2000", "FONT.FNT");
+        CHECK(detected(data) == "d2k");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "IG D2K");
+        CHECK(font.get_bits_per_pixel() == 8);
+        CHECK(font.get_transparent() == 0);
+        CHECK(font.get_first_char() == 0);
+        CHECK(font.get_last_char() == 255);
+        CHECK(font.glyph_count() == 256);
+        CHECK(font.get_metrics().pixel_height == 14);
+        CHECK(font.get_metrics().ascent == 11);
+        CHECK(font.get_spacing(U' ').b_space == 5);
+        CHECK(font.get_spacing(U'A').c_space == 1);
+
+        check_cell(font, U'g', {
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..01010101",
+            "01......01",
+            "01......01",
+            "01......01",
+            "01......01",
+            "01......01",
+            "..01010101",
+            "........01",
+            "01......01",
+            "..010101..",
+        });
+        check_cell(font, U',', {
+            "....",
+            "....",
+            "....",
+            "....",
+            "....",
+            "....",
+            "....",
+            "....",
+            "....",
+            "....",
+            "..01",
+            "..01",
+            "01..",
+            "....",
+        });
+    }
+
+    TEST_CASE("Dune 2000 FONTCOL.FNT: IG D2K shaded row by row, no gap") {
+        const auto data = game_file("dune_2000", "FONTCOL.FNT");
+        CHECK(detected(data) == "d2k");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 256);
+        CHECK(font.get_metrics().pixel_height == 17);
+        CHECK(font.get_metrics().ascent == 12);
+        CHECK(font.get_spacing(U' ').b_space == 5);
+        CHECK_FALSE(font.get_spacing(U'A').c_space.has_value());
+
+        check_cell(font, U'y', {
+            "............",
+            "............",
+            "............",
+            "............",
+            "0501....0501",
+            "0601....0601",
+            "0701....0701",
+            "0801....0801",
+            "0901....0901",
+            "0A01....0A01",
+            "010B0B0B0B01",
+            "..0101010C01",
+            "........0D01",
+            "..0E0E0E0101",
+            "..01010101..",
+            "............",
+            "............",
         });
     }
 }
