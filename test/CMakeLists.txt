@@ -42,6 +42,7 @@ add_executable(onyxfont_unittest
     test_game_fonts_dynamix.cc
     game_font_writers_misc.hh
     test_game_fonts_misc.cc
+    test_game_fonts_real.cc
 )
 
 target_link_libraries(onyxfont_unittest
