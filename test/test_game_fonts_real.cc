@@ -13,7 +13,9 @@
 // too; Front Page Sports Football Pro: its v4 and v5 the way ScummVM's Dynamix engine reads them,
 // its v6 the way the editor reads them and, for 1 bit, the way the game's drawing code does;
 // Wargame Construction Set: the way the editor reads it, the BIOS's 8 x 8 font layout the game
-// hands it to), and the glyphs checked here were checked by eye.
+// hands it to; Transylvania: the way the editor reads it, its 96 glyphs the way ScummVM's
+// Comprehend engine and the game's own code read them), and the glyphs checked here were checked
+// by eye.
 //
 
 #include <doctest/doctest.h>
@@ -1632,6 +1634,54 @@ TEST_SUITE("game fonts: real files") {
             ".11111..",
             "....11..",
             "11111...",
+        });
+    }
+
+    // Transylvania reads CHARSET.GDA's 1,024 bytes from offset 4 and draws codes 0x20 on from them;
+    // after the 96 glyphs of 0x20-0x7F the file is padding: zeros, but for one byte at 0x80
+    TEST_CASE("Transylvania CHARSET.GDA: TranFont, 96 glyphs of 8 x 8 from 0x20; the padding after them not read") {
+        const auto data = game_file("transylvania", "CHARSET.GDA");
+        CHECK(detected(data) == "tran");
+        const auto font = load(data);
+        CHECK(font.get_name() == "TranFont");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 96);
+        CHECK_FALSE(font.has_glyph(0x80));
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 7);
+
+        check_cell(font, U'D', {
+            "11111...",
+            "111111..",
+            "11..11..",
+            "11..11..",
+            "11..11..",
+            "111111..",
+            "11111...",
+            "........",
+        });
+        check_cell(font, U'g', {
+            "........",
+            "........",
+            ".1111...",
+            "11..11..",
+            "11..11..",
+            ".11111..",
+            "....11..",
+            ".1111...",
+        });
+        // The last glyph is the block the game draws as its cursor
+        check_cell(font, 0x7F, {
+            "11111111",
+            "11111111",
+            "11111111",
+            "11111111",
+            "11111111",
+            "11111111",
+            "11111111",
+            "11111111",
         });
     }
 }
