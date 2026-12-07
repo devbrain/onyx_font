@@ -134,6 +134,9 @@ exceptions:
 - MythFont and CentFont set one pixel between characters, as Sherlock Holmes and Centurion draw
   them; the editor set none (for CentFont it padded only its preview).
 - ESI's byte 0x0A is not read as the baseline, which the editor took it for (see Baseline).
+- TranFont has 96 glyphs, codes 0x20-0x7F, as ScummVM's Comprehend engine reads it. The editor
+  read on to the end of the file: 31 more glyphs of padding (Transylvania's: blank but one stray
+  dash at 0x80).
 - Some files are refused because the editor could not load them either: it threw an exception
   outside its "not this format" errors. Examples:
   - JazzFnt with more glyphs than its table;

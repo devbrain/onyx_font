@@ -267,13 +267,18 @@ namespace onyx_font::internal::game {
         }
 
         // =====================================================================
-        // TranFont: Polarware's Transylvania games; 127 glyphs of 8x8 from code 0x20, 1 bit, the
+        // TranFont: Polarware's Transylvania games; 96 glyphs of 8x8 from code 0x20, 1 bit, the
         // leftmost pixel in the lowest bit
         //
-        //   u32 0x03001100 | glyph data | 4 bytes
+        //   u32 0x03001100 | glyphs, 8 bytes each | padding to 1,024 bytes
+        //
+        // The editor read on to the end of the file, 127 glyphs. The font is codes 0x20-0x7F, as
+        // ScummVM's Comprehend engine reads it; the rest pads the file (in Transylvania's
+        // CHARSET.GDA, zeros and one stray byte).
         // =====================================================================
         constexpr std::string_view tran_name = "TranFont";
         constexpr std::size_t tran_size = 0x400;
+        constexpr std::size_t tran_glyphs = 0x60;
 
         void check_tran(const reader& in) {
             in.require(in.size() == tran_size, "the file is", in.size(), "bytes, not", tran_size);
@@ -485,11 +490,11 @@ namespace onyx_font::internal::game {
         const reader in(data, tran_name);
         check_tran(in);
         std::vector<game_glyph> glyphs;
-        for (std::size_t at = 4; at + 4 < tran_size; at += 8) {
+        for (std::size_t i = 0; i < tran_glyphs; ++i) {
             game_glyph g;
             g.width = 8;
             g.height = 8;
-            g.pixels = unpack(in, at, 8, 8, 1, bit_order::lsb_first);
+            g.pixels = unpack(in, 4 + i * 8, 8, 8, 1, bit_order::lsb_first);
             glyphs.push_back(std::move(g));
         }
         font_desc desc;

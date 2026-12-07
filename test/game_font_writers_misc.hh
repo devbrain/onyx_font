@@ -148,10 +148,11 @@ namespace onyx_font::test::game {
         return out;
     }
 
-    /// FontFileTran.SaveFont: 127 symbols of 8x8, the leftmost pixel in the lowest bit
-    inline std::vector<std::uint8_t> write_tran(const std::vector<symbol>& symbols) {
-        REQUIRE(symbols.size() == 127);
-        std::vector<std::uint8_t> out(0x400, 0);
+    /// FontFileTran.SaveFont, for the 96 symbols of codes 0x20-0x7F: 8x8, the leftmost pixel in the
+    /// lowest bit, the rest of the 1,024 bytes `padding`
+    inline std::vector<std::uint8_t> write_tran(const std::vector<symbol>& symbols, std::uint8_t padding = 0) {
+        REQUIRE(symbols.size() == 96);
+        std::vector<std::uint8_t> out(0x400, padding);
         put_u32(out, 0, 0x03001100);
         for (std::size_t i = 0; i < symbols.size(); ++i) {
             const auto bits = from_8bit(symbols[i].pixels, 8, 8, 1, false);

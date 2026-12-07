@@ -178,17 +178,19 @@ TEST_SUITE("game fonts: single games and tools") {
         CHECK_FALSE(decoder("kotb").sniff(wide));
     }
 
-    TEST_CASE("Tran: 127 glyphs of 8x8 from 0x20, the leftmost pixel in the lowest bit") {
+    TEST_CASE("Tran: 96 glyphs of 8x8 from 0x20, the leftmost pixel in the lowest bit; the padding not read") {
         std::vector<symbol> syms;
-        for (std::size_t i = 0; i < 127; ++i) {
+        for (std::size_t i = 0; i < 96; ++i) {
             syms.push_back(make_symbol(8, 8, 0, 1, static_cast<unsigned>(i)));
         }
-        const auto data = write_tran(syms);
+        const auto data = write_tran(syms, 0xA5);
         CHECK(detected(data) == "tran");
         const auto font = decoder("tran").load(data);
         CHECK(font.get_name() == "TranFont");
         CHECK(font.get_first_char() == 0x20);
-        CHECK(font.get_last_char() == 0x9E);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 96);
+        CHECK_FALSE(font.has_glyph(0x80));
         check_glyphs(font, 0x20, syms, 8);
 
         auto other = data;
