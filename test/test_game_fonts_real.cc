@@ -4,7 +4,8 @@
 // Game fonts as the games shipped them. Every glyph of these fonts matches a decoder written
 // separately (Lands of Lore: from the format's header layout; Jazz Jackrabbit: the way OpenJazz
 // reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor: the
-// way ScummVM's Dynamix engine reads them), and the glyphs checked here were checked by eye.
+// way ScummVM's Dynamix engine reads them; Space Quest V: the way ScummVM's SCI engine reads
+// them), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -534,6 +535,86 @@ TEST_SUITE("game fonts: real files") {
             "........6C6E23......",
             "........6C6E23......",
             "........060606......",
+        });
+    }
+
+    TEST_CASE("Space Quest V 0.FON: DYN SQ5, 1-bit glyphs of their own sizes; code page 437 above 0x7F") {
+        const auto data = game_file("space_quest_5", "0.FON");
+        CHECK(detected(data) == "dyn_sq5");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "DYN SQ5");
+        CHECK(font.get_charset() == charset::cp437);
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0);
+        CHECK(font.get_last_char() == 255);
+        CHECK(font.glyph_count() == 256);
+        CHECK(font.get_metrics().pixel_height == 9);
+        CHECK(font.get_metrics().ascent == 7);
+        CHECK(font.get_spacing(U' ').b_space == 5);
+
+        check_cell(font, U'S', {
+            "..1111.",
+            ".11..11",
+            ".11....",
+            "..1111.",
+            ".....11",
+            ".11..11",
+            "..1111.",
+            ".......",
+            ".......",
+        });
+        check_cell(font, U'y', {
+            ".......",
+            ".......",
+            ".11..11",
+            ".11..11",
+            ".11..11",
+            "..11111",
+            ".....11",
+            ".11111.",
+            ".......",
+        });
+        check_cell(font, 0x82, { // code page 437's é
+            ".....1.",
+            "....1..",
+            "..1111.",
+            ".11..11",
+            ".111111",
+            ".11....",
+            "..1111.",
+            ".......",
+            ".......",
+        });
+    }
+
+    TEST_CASE("Space Quest V 2510.FON: copies of the filler dot in unused codes do not move the baseline off the letters") {
+        const auto data = game_file("space_quest_5", "2510.FON");
+        CHECK(detected(data) == "dyn_sq5");
+
+        const auto font = load(data);
+        CHECK(font.get_metrics().pixel_height == 15);
+        CHECK(font.get_metrics().ascent == 12);
+
+        check_cell(font, U'S', {
+            ".........",
+            ".........",
+            "..1111...",
+            ".11..11..",
+            "11....11.",
+            "111......",
+            ".1111....",
+            "..11111..",
+            "....1111.",
+            "11....11.",
+            ".11..111.",
+            "..11111..",
+            ".........",
+            ".........",
+            ".........",
+        });
+        check_cell(font, 0xA9, { // an unused code: the filler
+            "1.", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..",
         });
     }
 }
