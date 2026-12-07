@@ -10,7 +10,9 @@
 // Beholder: the way ScummVM's Kyra engine reads them; Sherlock Holmes: the way ScummVM's Sherlock
 // engine reads them; Empire, King Arthur's Knights of the Round Table, Centurion and Pete Rose
 // Pennant Fever: the way Westwood Font Editor reads them, Centurion's as its own drawing code does
-// too), and the glyphs checked here were checked by eye.
+// too; Front Page Sports Football Pro: its v4 and v5 the way ScummVM's Dynamix engine reads them,
+// its v6 the way the editor reads them and, for 1 bit, the way the game's drawing code does), and
+// the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -1440,5 +1442,143 @@ TEST_SUITE("game fonts: real files") {
         const auto font = load(data);
         CHECK(font.glyph_count() == 96);
         check_same_glyphs(font, load(game_file("pete_rose_pennant_fever", "FONT1.F4")));
+    }
+
+    // Front Page Sports Football Pro: CREDFONT.FON and MEDCHISL.FNT ship loose, TTM/FBMEDIUM.FNT
+    // in the game's TTM folder; 46424B6D.FON and 46428112.FON are cut from FILE.DAT, whose
+    // directory keeps a hash of each name (these two start "FB": fbmedium.fon and fbsmall.fon, which
+    // the game loads, by their heights). The fonts store 7 where the editor read a baseline,
+    // whatever their glyphs; the game draws its underline on that row.
+    TEST_CASE("Front Page Sports Football Pro CREDFONT.FON: DYN v6, 8 bits, glyphs of their own widths") {
+        const auto data = game_file("front_page_sports_football_pro", "CREDFONT.FON");
+        CHECK(detected(data) == "dyn_v6");
+        CHECK(data[0x14] == 3); // flags: glyphs of their own widths, a byte a pixel
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "DYN v6");
+        CHECK(font.get_bits_per_pixel() == 8);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 10);
+        CHECK(font.get_metrics().ascent == 7);
+        CHECK(font.get_spacing(U' ').b_space == 5);
+
+        check_cell(font, U'D', {
+            "............",
+            "DDDDDDDD09..",
+            "DD......DD..",
+            "DD......DD..",
+            "DD......DD..",
+            "DD......DD..",
+            "DDDDDDDD09..",
+            "............",
+            "............",
+            "............",
+        });
+        check_cell(font, U'g', {
+            "..........",
+            "..........",
+            "..........",
+            "09DDDDDD..",
+            "DD....DD..",
+            "DD....DD..",
+            "09DDDDDD..",
+            "......DD..",
+            "..DDDD09..",
+            "..........",
+        });
+    }
+
+    TEST_CASE("Front Page Sports Football Pro FILE.DAT 46428112.FON: DYN v6, 1 bit; the baseline the ink's") {
+        const auto data = game_file("front_page_sports_football_pro", "46428112.FON");
+        CHECK(detected(data) == "dyn_v6");
+        CHECK(data[0x14] == 1); // flags: glyphs of their own widths, 1 bit
+        CHECK(data[0x15] == 7);
+
+        const auto font = load(data);
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 11);
+        CHECK(font.get_metrics().ascent == 8); // the letters end on row 8, not 7
+
+        check_cell(font, U'A', {
+            "........",
+            ".1111...",
+            "11..11..",
+            "11..11..",
+            "111111..",
+            "11..11..",
+            "11..11..",
+            "11..11..",
+            "........",
+            "........",
+            "........",
+        });
+        check_cell(font, U'g', {
+            "........",
+            "........",
+            "........",
+            ".11111..",
+            "11..11..",
+            "11..11..",
+            "11..11..",
+            ".11111..",
+            "....11..",
+            "11111...",
+            "........",
+        });
+    }
+
+    TEST_CASE("Front Page Sports Football Pro FILE.DAT 46424B6D.FON: DYN v6, 1 bit, the glyphs of TTM/FBMEDIUM.FNT") {
+        const auto data = game_file("front_page_sports_football_pro", "46424B6D.FON");
+        CHECK(detected(data) == "dyn_v6");
+        CHECK(data[0x14] == 1);
+
+        const auto font = load(data);
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0);
+        CHECK(font.get_last_char() == 251);
+        CHECK(font.get_metrics().pixel_height == 15);
+        CHECK(font.get_metrics().ascent == 12);
+
+        const auto v4 = game_file("front_page_sports_football_pro", "TTM/FBMEDIUM.FNT");
+        CHECK(detected(v4) == "dyn_v4");
+        const auto v4_font = load(v4);
+        CHECK(v4_font.get_name() == "DYN v4");
+        check_same_glyphs(font, v4_font);
+    }
+
+    TEST_CASE("Front Page Sports Football Pro MEDCHISL.FNT: DYN v5, the baseline 10 where the header says 7") {
+        const auto data = game_file("front_page_sports_football_pro", "MEDCHISL.FNT");
+        CHECK(detected(data) == "dyn_v5");
+        CHECK(data[0x0B] == 7);
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "DYN v5");
+        CHECK(font.get_bits_per_pixel() == 8);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 15);
+        CHECK(font.get_metrics().ascent == 10);
+
+        check_cell(font, U'o', {
+            "................",
+            "................",
+            "..02020202......",
+            "020203030202....",
+            "0101....0101....",
+            "0101....0101....",
+            "0202....0202....",
+            "0202....0202....",
+            "030202020203....",
+            "..03030303......",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+        });
     }
 }
