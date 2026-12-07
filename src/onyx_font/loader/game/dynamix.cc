@@ -137,11 +137,15 @@ namespace onyx_font::internal::game {
         // (v5: Betrayal at Krondor, Front Page Sports Football), packed
         //
         //   "FNT:" | u32 size of the rest | u8 0xFF (v4) or 0xFD (v5) | u8 width | u8 height
-        //   | u8 baseline | u8 first code | u8 glyphs | u16 data size | u8 packing (0 none, 1 RLE, 2 LZW)
+        //   | u8 | u8 first code | u8 glyphs | u16 data size | u8 packing (0 none, 1 RLE, 2 LZW)
         //   | u32 unpacked size | data
         //
         // Data: u16 offsets (from the glyph data) | u8 widths | glyph data (v4: rows of
         // ceil(width / 8) bytes; v5: a byte a pixel)
+        //
+        // Byte 0x0B is no baseline, though the editor read it as one: ScummVM's Dynamix engine does
+        // not read it, and Front Page Sports Football Pro's fonts leave it at 7 where their letters
+        // end on other rows (MEDCHISL.FNT: row 10). The baseline comes from the ink.
         // =====================================================================
         constexpr std::string_view dyn_v4_name = "DYN v4";
         constexpr std::string_view dyn_v5_name = "DYN v5";
@@ -149,7 +153,6 @@ namespace onyx_font::internal::game {
 
         struct dyn_v4_layout {
             int height = 0;
-            int baseline = 0;
             char32_t first = 0;
             std::vector<std::uint8_t> data; // unpacked
             std::vector<glyph_place> glyphs;
@@ -166,7 +169,6 @@ namespace onyx_font::internal::game {
             dyn_v4_layout layout;
             const int width = in.u8(0x09);
             layout.height = in.u8(0x0A);
-            layout.baseline = in.u8(0x0B);
             layout.first = in.u8(0x0C);
             const std::size_t count = in.u8(0x0D);
             const std::size_t data_size = in.u16(0x0E);
@@ -226,9 +228,6 @@ namespace onyx_font::internal::game {
             desc.name = in.format();
             desc.bits_per_pixel = static_cast<std::uint8_t>(bits);
             desc.cell_height = layout.height;
-            if (layout.baseline != 0) {
-                desc.baseline = layout.baseline;
-            }
             return make_font(desc, layout.first, std::move(glyphs));
         }
 
@@ -237,13 +236,15 @@ namespace onyx_font::internal::game {
         // Football Pro)
         //
         //   "FNT:" | u32 size of the rest | u32 offsets | u32 widths | u32 glyph data (each from 8)
-        //   | u8 flags | u8 baseline | u8 first code | u8 glyphs | u8 width | u8 height
+        //   | u8 flags | u8 underline row | u8 first code | u8 glyphs | u8 width | u8 height
         //
         // The flags, as the game draws (the editor read them as an unknown byte):
         //   bit 0  glyphs of their own widths: glyph i is widths[i] (u8) wide, at glyph data +
         //          offsets[i] (u16). Without it, every glyph is the font's width, one after another,
         //          and the offsets and widths are not read.
         //   bit 1  a byte a pixel. Without it, 1 bit: rows of ceil(width / 8) bytes.
+        // The game draws its underline on the row in byte 0x15, which the editor read as the
+        // baseline; the baseline comes from the ink.
         // =====================================================================
         constexpr std::string_view dyn_v6_name = "DYN v6";
         constexpr unsigned dyn_v6_own_widths = 0x01;
@@ -251,7 +252,6 @@ namespace onyx_font::internal::game {
 
         struct dyn_v6_layout {
             int height = 0;
-            int baseline = 0;
             int bits = 0;
             char32_t first = 0;
             std::vector<glyph_place> glyphs;
@@ -272,7 +272,6 @@ namespace onyx_font::internal::game {
 
             dyn_v6_layout layout;
             layout.bits = (flags & dyn_v6_byte_pixels) != 0 ? 8 : 1;
-            layout.baseline = in.u8(0x15);
             layout.first = in.u8(0x16);
             const std::size_t count = in.u8(0x17);
             const int width = in.u8(0x18);
@@ -413,9 +412,6 @@ namespace onyx_font::internal::game {
         desc.name = in.format();
         desc.bits_per_pixel = static_cast<std::uint8_t>(layout.bits);
         desc.cell_height = layout.height;
-        if (layout.baseline != 0) {
-            desc.baseline = layout.baseline;
-        }
         return make_font(desc, layout.first, std::move(glyphs));
     }
 

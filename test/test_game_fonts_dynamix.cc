@@ -52,6 +52,13 @@ namespace {
         return out;
     }
 
+    // The symbol with `rows` more rows of transparency below it
+    symbol padded(symbol s, int rows) {
+        s.pixels.resize(s.pixels.size() + static_cast<std::size_t>(rows * s.width), 0);
+        s.height += rows;
+        return s;
+    }
+
     void check_glyphs(const bitmap_font& font, char32_t first, const std::vector<symbol>& syms, int rows) {
         for (std::size_t i = 0; i < syms.size(); ++i) {
             check_glyph(font, first + static_cast<char32_t>(i), syms[i], rows);
@@ -120,7 +127,7 @@ TEST_SUITE("game fonts: Dynamix") {
         CHECK_FALSE(decoder("dyn_v3").sniff(v3));
     }
 
-    TEST_CASE("DYN v4: glyphs of their own widths, unpacked, RLE or LZW; the baseline from the header") {
+    TEST_CASE("DYN v4: glyphs of their own widths, unpacked, RLE or LZW") {
         auto syms = symbols(90, 1, {5, 9, 3, 0, 12}, 11);
         syms[7] = syms[2];
         for (const auto packing : {dyn_packing::none, dyn_packing::rle, dyn_packing::lzw}) {
@@ -135,16 +142,31 @@ TEST_SUITE("game fonts: Dynamix") {
                 CHECK(font.get_first_char() == 0x20);
                 CHECK(font.get_last_char() == 0x20 + 89);
                 CHECK(font.get_metrics().pixel_height == 11);
-                CHECK(font.get_metrics().ascent == 9);
+                CHECK(font.get_metrics().ascent == 11); // the glyphs' ink ends on their last row
                 check_glyphs(font, 0x20, syms, 11);
             }
         }
     }
 
-    TEST_CASE("DYN v4 with no baseline in the header takes the row most glyphs' ink ends on") {
-        const auto syms = symbols(20, 1, {6}, 8);
-        const auto font = decoder("dyn_v4").load(write_dyn_v4v5(syms, 0x41, 6, 8, 0, dyn_packing::none, false, false));
-        CHECK(font.get_metrics().ascent == 8);
+    TEST_CASE("DYN v4 and v5: the baseline from the ink; byte 0x0B, the editor's baseline, moves nothing") {
+        // Ink ending on row 7 of 10
+        std::vector<symbol> syms;
+        for (unsigned i = 0; i < 0x60; ++i) {
+            syms.push_back(padded(make_symbol(6, 7, 0, 1, i), 3));
+        }
+        for (const int byte_0b : {0, 3, 7, 9}) {
+            CAPTURE(byte_0b);
+            CHECK(decoder("dyn_v4")
+                      .load(write_dyn_v4v5(syms, 0x20, 6, 10, byte_0b, dyn_packing::none, false, false))
+                      .get_metrics()
+                      .ascent
+                  == 7);
+            CHECK(decoder("dyn_v5")
+                      .load(write_dyn_v4v5(syms, 0x20, 6, 10, byte_0b, dyn_packing::none, true, false))
+                      .get_metrics()
+                      .ascent
+                  == 7);
+        }
     }
 
     TEST_CASE("DYN v4: hand-packed RLE and LZW") {
@@ -219,7 +241,7 @@ TEST_SUITE("game fonts: Dynamix") {
             CHECK(font.get_name() == "DYN v5");
             CHECK(font.get_bits_per_pixel() == 8);
             CHECK(font.get_first_char() == 0x30);
-            CHECK(font.get_metrics().ascent == 7);
+            CHECK(font.get_metrics().ascent == 10); // the glyphs' ink ends on their last row
             check_glyphs(font, 0x30, syms, 10);
         }
     }
@@ -278,6 +300,18 @@ TEST_SUITE("game fonts: Dynamix") {
             short_by_one.pop_back();
             put_u32(short_by_one, 4, static_cast<std::uint32_t>(short_by_one.size() - 8));
             CHECK_FALSE(decoder("dyn_v6").sniff(short_by_one));
+        }
+    }
+
+    TEST_CASE("DYN v6: the baseline from the ink; byte 0x15, the underline row, moves nothing") {
+        std::vector<symbol> syms;
+        for (unsigned i = 0; i < 0x60; ++i) {
+            syms.push_back(padded(make_symbol(5, 8, 0, 255, i), 4)); // ink ending on row 8 of 12
+        }
+        for (const int underline : {0, 7, 9, 11}) {
+            CAPTURE(underline);
+            CHECK(decoder("dyn_v6").load(write_dyn_v6(syms, 0x20, 5, 12, 3, underline, false)).get_metrics().ascent
+                  == 8);
         }
     }
 

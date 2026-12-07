@@ -7,8 +7,8 @@
 // height and offset from the top of the cell, and the font as a cell height plus a gap
 // between characters. The loaders read their files into game_glyph lists; make_font turns
 // those into a bitmap_font: each glyph drawn from the cell top (its offset becomes rows of
-// transparency), the gap the glyph's C-space, the baseline the font's own or, for formats
-// that store none, guessed from the ink (guess_baseline).
+// transparency), the gap the glyph's C-space, the baseline guessed from the ink
+// (guess_baseline).
 //
 
 #pragma once
@@ -141,7 +141,6 @@ namespace onyx_font::internal::game {
         int cell_height = 0;               ///< The font's height; ink reaching lower makes the cell taller
         int gap = 0;                       ///< Pixels between characters
         int line_gap = 0;                  ///< Rows between lines
-        std::optional<int> baseline;       ///< Rows from the cell top to the baseline, if the format stores it
         charset encoding = charset::latin1;
     };
 
@@ -162,10 +161,10 @@ namespace onyx_font::internal::game {
                                                             std::uint8_t transparent);
 
     /**
-     * @brief The baseline of a font that stores none, counted from the cell top: the row where the
-     *        ink of its digits and its lowercase letters without descenders ends, if at least five
-     *        of them have ink and two-thirds of those end on one row; otherwise
-     *        most_common_ink_bottom() over every glyph.
+     * @brief The baseline of a font, counted from the cell top: the row where the ink of its
+     *        digits and its lowercase letters without descenders ends, if at least five of them
+     *        have ink and two-thirds of those end on one row; otherwise most_common_ink_bottom()
+     *        over every glyph.
      * @param reference The indices in @p glyphs of the glyphs drawing those codes
      * @return nullopt if no glyph has ink
      */

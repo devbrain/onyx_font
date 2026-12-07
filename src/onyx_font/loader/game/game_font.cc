@@ -227,7 +227,7 @@ namespace onyx_font::internal::game {
 
             auto& m = out.metrics;
             m.pixel_height = to_u16(cell_height, desc, "cell height");
-            const auto baseline = desc.baseline ? desc.baseline : guess_baseline(glyphs, reference, desc.transparent);
+            const auto baseline = guess_baseline(glyphs, reference, desc.transparent);
             m.ascent = to_u16(std::clamp(baseline.value_or(cell_height), 0, cell_height), desc, "ascent");
             m.external_leading = to_u16(std::max(0, desc.line_gap), desc, "line gap");
             m.max_width = to_u16(max_width, desc, "width");

@@ -81,8 +81,7 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
 - **Cell.** A glyph's offset from the top of the cell becomes transparent rows above it. The
   cell is the font's height, and ink below it makes it taller. Rows a glyph stores below its ink
   do not.
-- **Baseline.** `font_metrics::ascent` is the baseline the file stores, where it has one: Dynamix
-  v4, v5 and v6. If the file has none, or stores 0, the baseline comes from the ink:
+- **Baseline.** `font_metrics::ascent` is the baseline, which comes from the ink:
   - The digits and the lowercase letters without descenders (`0-9 a b c d e h i k l m n o r s t
     u v w x z`) vote for the row their ink ends on. If at least five have ink and two-thirds of
     those end on one row, that row is the baseline. Other glyphs can outvote the letters: Sherlock
@@ -91,10 +90,13 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
   - Glyphs without ink do not vote, and equal glyphs vote once (Space Quest V fills its unused
     codes with copies of one dot, which would outvote the letters).
 
-  JazzFntC's header holds the line height (how far Jazz Jackrabbit moves down a line, often less
-  than the tallest glyph), not a baseline, so its baseline comes from the ink too. So does ESI's:
-  the byte the editor read as the baseline holds 10 in Empire's GOTHIC1.ESI, inside letters that
-  end on row 16.
+  No format stores a baseline to rely on. JazzFntC's header holds the line height (how far Jazz
+  Jackrabbit moves down a line, often less than the tallest glyph). The byte the editor read as
+  ESI's baseline holds 10 in Empire's GOTHIC1.ESI, inside letters that end on row 16. The byte it
+  read as Dynamix v4-v6's is, in v6, the row Front Page Sports Football Pro draws its underline
+  on; ScummVM's Dynamix engine does not read it in v4 and v5. Betrayal at Krondor and Rise of the
+  Dragon store the row their ink gives, but Football Pro leaves it at 7 in fonts whose letters
+  end elsewhere (MEDCHISL.FNT: row 10).
 - **Gap.** BitFonts, MythFont and CentFont set one pixel between characters (a MythFont space
   then advances 5, as Sherlock Holmes draws it; Centurion's font descriptors, in the game's code,
   say 1) and D2K reads the gap from its header, all as `glyph_spacing::c_space`.
@@ -125,6 +127,7 @@ exceptions:
 - DYN v6's byte 0x14 is read as flags, as Front Page Sports Football Pro reads it: glyphs of 1
   bit, and glyphs all of the font's width without offset and width tables. The editor read only
   8-bit glyphs of their own widths, and wrote its width less its baseline into that byte.
+- Dynamix v4-v6's byte the editor read as the baseline is not used (see Baseline).
 - In the baseline heuristic, the digits and lowercase letters decide when they agree; glyphs
   without ink do not vote (in the editor they voted for row 0), and equal glyphs vote once (in
   the editor each copy voted).
