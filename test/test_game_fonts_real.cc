@@ -11,8 +11,9 @@
 // engine reads them; Empire, King Arthur's Knights of the Round Table, Centurion and Pete Rose
 // Pennant Fever: the way Westwood Font Editor reads them, Centurion's as its own drawing code does
 // too; Front Page Sports Football Pro: its v4 and v5 the way ScummVM's Dynamix engine reads them,
-// its v6 the way the editor reads them and, for 1 bit, the way the game's drawing code does), and
-// the glyphs checked here were checked by eye.
+// its v6 the way the editor reads them and, for 1 bit, the way the game's drawing code does;
+// Wargame Construction Set: the way the editor reads it, the BIOS's 8 x 8 font layout the game
+// hands it to), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -1579,6 +1580,58 @@ TEST_SUITE("game fonts: real files") {
             "................",
             "................",
             "................",
+        });
+    }
+
+    // Wargame Construction Set reads FONT.FNT and points interrupt vector 43h, the BIOS's 8 x 8
+    // graphics font, at it: the BIOS draws the game's text from it, 8 pixels a character
+    TEST_CASE("Wargame Construction Set FONT.FNT: WWFont v1, loaded by name; 128 glyphs of 8 x 8 from code 0") {
+        const auto data = game_file("wargame_construction_set", "FONT.FNT");
+        CHECK(detected(data) == "none"); // 1,024 bytes and nothing else: detection skips WWFont v1
+
+        const auto* decoder = font_registry::instance().find_bitmap_decoder("ww_v1");
+        REQUIRE(decoder != nullptr);
+        CHECK(decoder->sniff(data));
+        const auto font = decoder->load(data, 0);
+        CHECK(font.get_name() == "WWFont v1");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 128);
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 7);
+        CHECK(font.get_glyph(U'R').width() == 8);
+
+        // Codes 1-7 draw window frames: 1 is the double line's top left corner
+        check_cell(font, 0x01, {
+            "11111111",
+            "1.......",
+            "1.111111",
+            "1.1.....",
+            "1.1.....",
+            "1.1.....",
+            "1.1.....",
+            "1.1.....",
+        });
+        check_cell(font, U'R', {
+            "111111..",
+            ".11..11.",
+            ".11..11.",
+            ".11111..",
+            ".11.11..",
+            ".11..11.",
+            "111..11.",
+            "........",
+        });
+        check_cell(font, U'g', {
+            "........",
+            "........",
+            ".111.11.",
+            "11..11..",
+            "11..11..",
+            ".11111..",
+            "....11..",
+            "11111...",
         });
     }
 }
