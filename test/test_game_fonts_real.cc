@@ -8,7 +8,8 @@
 // ScummVM's SCI engine reads them; Tiberian Sun: from the format's header layout; Red Alert 2:
 // from the header layouts, "fonT" in the field order of YRpp's BitFont; Eye of the Beholder: the
 // way ScummVM's Kyra engine reads them; Sherlock Holmes: the way ScummVM's Sherlock engine reads
-// them), and the glyphs checked here were checked by eye.
+// them; Empire: the way Westwood Font Editor reads them), and the glyphs checked here were
+// checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -1082,6 +1083,66 @@ TEST_SUITE("game fonts: real files") {
             "..000000..",
             "..00......",
             "..00......",
+        });
+    }
+
+    TEST_CASE("Empire GOTHIC1.ESI: ESI Font, XORed 1-bit glyphs; the header's byte 0x0A is no baseline") {
+        const auto data = game_file("empire", "GOTHIC1.ESI");
+        CHECK(detected(data) == "esi");
+        CHECK(data[0x0A] == 10);
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "ESI Font");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 19);
+        // The digits' and lowercase letters' row, 28 of 30, not the 10 in byte 0x0A
+        CHECK(font.get_metrics().ascent == 16);
+        CHECK(font.get_spacing(U' ').b_space == 10);
+
+        check_cell(font, U'E', {
+            "........1.....",
+            "....1..111....",
+            "...1..11111111",
+            "..1..1.1.1111.",
+            ".11.11.1...1..",
+            ".1..11.1..1...",
+            "11..11.1.1111.",
+            "11..11.111111.",
+            "11..11.1......",
+            "111.11.1......",
+            "111.1..1......",
+            ".111...1....1.",
+            ".1111..1..11..",
+            "..111111111...",
+            "....11111.....",
+            "..............",
+            "..............",
+            "..............",
+            "..............",
+        });
+        check_cell(font, U'x', {
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "...1.....1",
+            "..11....11",
+            ".1111..111",
+            "1..11..1.1",
+            "...11.1...",
+            "....11....",
+            "....11....",
+            "....111...",
+            "1..1.11..1",
+            "111..1111.",
+            "11....11..",
+            "1.....1...",
+            "..........",
+            "..........",
+            "..........",
         });
     }
 }
