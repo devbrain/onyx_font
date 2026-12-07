@@ -135,7 +135,7 @@ TEST_SUITE("game fonts: single games and tools") {
         CHECK_FALSE(decoder("dot_writer").sniff(data));
     }
 
-    TEST_CASE("Cent: 96 glyphs up to 8 wide from 0x20, each with its y offset") {
+    TEST_CASE("Cent: 96 glyphs up to 8 wide from 0x20, each with its y offset, one pixel apart") {
         std::vector<symbol> syms;
         for (std::size_t i = 0; i < 0x60; ++i) {
             const int y = static_cast<int>(i % 3);
@@ -148,6 +148,9 @@ TEST_SUITE("game fonts: single games and tools") {
         CHECK(font.get_first_char() == 0x20);
         CHECK(font.get_last_char() == 0x7F);
         CHECK(font.get_metrics().pixel_height == 9);
+        // Centurion sets one pixel between characters
+        CHECK(font.get_spacing(U' ').c_space == 1);
+        CHECK(font.get_spacing(0x7F).c_space == 1);
         check_glyphs(font, 0x20, syms, 12);
 
         auto wide = data;

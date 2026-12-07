@@ -95,9 +95,9 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
   than the tallest glyph), not a baseline, so its baseline comes from the ink too. So does ESI's:
   the byte the editor read as the baseline holds 10 in Empire's GOTHIC1.ESI, inside letters that
   end on row 16.
-- **Gap.** BitFonts and MythFont set one pixel between characters (a MythFont space then
-  advances 5, as Sherlock Holmes draws it) and D2K reads the gap from its header, all as
-  `glyph_spacing::c_space`.
+- **Gap.** BitFonts, MythFont and CentFont set one pixel between characters (a MythFont space
+  then advances 5, as Sherlock Holmes draws it; Centurion's font descriptors, in the game's code,
+  say 1) and D2K reads the gap from its header, all as `glyph_spacing::c_space`.
 
 ## Character sets
 
@@ -125,7 +125,8 @@ exceptions:
 - In the baseline heuristic, the digits and lowercase letters decide when they agree; glyphs
   without ink do not vote (in the editor they voted for row 0), and equal glyphs vote once (in
   the editor each copy voted).
-- MythFont sets one pixel between characters, as Sherlock Holmes draws them; the editor set none.
+- MythFont and CentFont set one pixel between characters, as Sherlock Holmes and Centurion draw
+  them; the editor set none (for CentFont it padded only its preview).
 - ESI's byte 0x0A is not read as the baseline, which the editor took it for (see Baseline).
 - Some files are refused because the editor could not load them either: it threw an exception
   outside its "not this format" errors. Examples:

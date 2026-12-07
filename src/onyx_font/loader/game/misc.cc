@@ -154,7 +154,8 @@ namespace onyx_font::internal::game {
         //
         //   u8 widths[96] | u8 y offsets[96] | per glyph: height rows of a byte
         //
-        // The height is the file size's.
+        // The height is the file size's. Centurion sets one pixel between characters (its own font
+        // descriptors say 1, for both fonts), so a character advances its width + 1.
         // =====================================================================
         constexpr std::string_view cent_name = "CentFont";
         constexpr std::size_t cent_glyphs = 0x60;
@@ -399,6 +400,7 @@ namespace onyx_font::internal::game {
         font_desc desc;
         desc.name = in.format();
         desc.cell_height = height;
+        desc.gap = 1;
         return make_font(desc, 0x20, std::move(glyphs));
     }
 
