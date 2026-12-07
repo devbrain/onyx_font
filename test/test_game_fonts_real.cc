@@ -855,7 +855,7 @@ TEST_SUITE("game fonts: real files") {
             "......",
             "......",
         });
-        check_cell(font, U'Ж', { // Cyrillic Zhe
+        check_cell(font, U'\u0416', { // Ж, Cyrillic Zhe
             "........",
             "........",
             "........",
@@ -874,7 +874,7 @@ TEST_SUITE("game fonts: real files") {
             "........",
             "........",
         });
-        check_cell(font, U'中', { // CJK "middle"
+        check_cell(font, U'\u4E2D', { // 中, CJK "middle"
             "..............",
             "......11......",
             "......1.......",
