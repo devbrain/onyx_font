@@ -3,13 +3,14 @@
 //
 // Game fonts as the games shipped them. Every glyph of these fonts matches a decoder written
 // separately (Lands of Lore: from the format's header layout; Jazz Jackrabbit: the way OpenJazz
-// reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor,
-// Rise of the Dragon and Abrams Battle Tank: the way ScummVM's Dynamix engine reads them; Space Quest V: the way
-// ScummVM's SCI engine reads them; Tiberian Sun: from the format's header layout; Red Alert 2:
-// from the header layouts, "fonT" in the field order of YRpp's BitFont; Eye of the Beholder: the
-// way ScummVM's Kyra engine reads them; Sherlock Holmes: the way ScummVM's Sherlock engine reads
-// them; Empire and King Arthur's Knights of the Round Table: the way Westwood Font Editor reads
-// them), and the glyphs checked here were checked by eye.
+// reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor, Rise
+// of the Dragon and Abrams Battle Tank: the way ScummVM's Dynamix engine reads them; Space Quest
+// V: the way ScummVM's SCI engine reads them; Tiberian Sun: from the format's header layout; Red
+// Alert 2: from the header layouts, "fonT" in the field order of YRpp's BitFont; Eye of the
+// Beholder: the way ScummVM's Kyra engine reads them; Sherlock Holmes: the way ScummVM's Sherlock
+// engine reads them; Empire, King Arthur's Knights of the Round Table and Centurion: the way
+// Westwood Font Editor reads them, Centurion's as its own drawing code does too), and the glyphs
+// checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -1248,6 +1249,84 @@ TEST_SUITE("game fonts: real files") {
             ".111..",
             "1...1.",
             ".111..",
+        });
+    }
+
+    // Centurion keeps its two fonts, without a header, in its overlay OVL0.OVL; these are cut from
+    // offsets 0x1509C and 0x154B4. The game's descriptors for them (after each font) give the
+    // height, the line spacing, one pixel between characters and one byte a row.
+    TEST_CASE("Centurion OVL0.OVL at 0x1509C: CentFont, 8 rows, each glyph its y offset down") {
+        const auto data = game_file("centurion", "OVL0_1509C.FNT");
+        CHECK(detected(data) == "cent");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "CentFont");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 10); // 8 rows; 'g' and its kind 3 down
+        CHECK(font.get_metrics().ascent == 8);
+        CHECK(font.get_spacing(U' ').b_space == 3);
+        CHECK(font.get_spacing(U' ').c_space == 1);
+        CHECK(font.get_spacing(U'R').c_space == 1);
+
+        check_cell(font, U'R', {
+            "....",
+            "111.",
+            "1..1",
+            "1..1",
+            "111.",
+            "1..1",
+            "1..1",
+            "1..1",
+            "....",
+            "....",
+        });
+        check_cell(font, U'g', {
+            "....",
+            "....",
+            "....",
+            ".111",
+            "1..1",
+            "1..1",
+            "1..1",
+            ".111",
+            "...1",
+            "111.",
+        });
+    }
+
+    TEST_CASE("Centurion OVL0.OVL at 0x154B4: CentFont, 6 rows") {
+        const auto data = game_file("centurion", "OVL0_154B4.FNT");
+        CHECK(detected(data) == "cent");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 6);
+        CHECK(font.get_spacing(U' ').b_space == 1);
+        CHECK(font.get_spacing(U' ').c_space == 1);
+
+        check_cell(font, U'R', {
+            "....",
+            "111.",
+            "1..1",
+            "111.",
+            "1..1",
+            "1..1",
+            "....",
+            "....",
+        });
+        check_cell(font, U'g', {
+            "...",
+            "...",
+            ".11",
+            "1.1",
+            "1.1",
+            ".11",
+            "..1",
+            "11.",
         });
     }
 }
