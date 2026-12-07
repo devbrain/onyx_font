@@ -8,9 +8,9 @@
 // V: the way ScummVM's SCI engine reads them; Tiberian Sun: from the format's header layout; Red
 // Alert 2: from the header layouts, "fonT" in the field order of YRpp's BitFont; Eye of the
 // Beholder: the way ScummVM's Kyra engine reads them; Sherlock Holmes: the way ScummVM's Sherlock
-// engine reads them; Empire, King Arthur's Knights of the Round Table and Centurion: the way
-// Westwood Font Editor reads them, Centurion's as its own drawing code does too), and the glyphs
-// checked here were checked by eye.
+// engine reads them; Empire, King Arthur's Knights of the Round Table, Centurion and Pete Rose
+// Pennant Fever: the way Westwood Font Editor reads them, Centurion's as its own drawing code does
+// too), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -75,6 +75,29 @@ namespace {
             CAPTURE(y);
             CHECK(row == expected);
             ++y;
+        }
+    }
+
+    // One font in two files: the same codes and metrics, and every glyph the same size with the
+    // same pixels
+    void check_same_glyphs(const bitmap_font& a, const bitmap_font& b) {
+        REQUIRE(a.get_first_char() == b.get_first_char());
+        REQUIRE(a.get_last_char() == b.get_last_char());
+        CHECK(a.get_metrics().pixel_height == b.get_metrics().pixel_height);
+        CHECK(a.get_metrics().ascent == b.get_metrics().ascent);
+        for (char32_t code = a.get_first_char(); code <= a.get_last_char(); ++code) {
+            CAPTURE(static_cast<std::uint32_t>(code));
+            const auto ga = a.get_glyph(code);
+            const auto gb = b.get_glyph(code);
+            REQUIRE(ga.width() == gb.width());
+            REQUIRE(ga.height() == gb.height());
+            int differing = 0;
+            for (std::uint16_t y = 0; y < ga.height(); ++y) {
+                for (std::uint16_t x = 0; x < ga.width(); ++x) {
+                    differing += ga.value(x, y) != gb.value(x, y) ? 1 : 0;
+                }
+            }
+            CHECK(differing == 0);
         }
     }
 }
@@ -1328,5 +1351,94 @@ TEST_SUITE("game fonts: real files") {
             "..1",
             "11.",
         });
+    }
+
+    // Pete Rose Pennant Fever ships each of its two fonts twice, for CGA (.F4, 2 bits a pixel) and
+    // EGA and Tandy (.F16, 4 bits a pixel); both store 1-bit glyphs with only 0 and the highest
+    // value. The game draws a character into a whole 8-pixel cell.
+    TEST_CASE("Pete Rose Pennant Fever FONT0.F4: DYN v1a, 8 x 8 cells, 2 bits a pixel") {
+        const auto data = game_file("pete_rose_pennant_fever", "FONT0.F4");
+        CHECK(detected(data) == "dyn_v1a");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "DYN v1a");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 7);
+        CHECK(font.get_glyph(U'R').width() == 8);
+        CHECK(font.get_spacing(U'R').c_space.value_or(0) == 0);
+
+        check_cell(font, U'R', {
+            "111111..",
+            ".11..11.",
+            ".11..11.",
+            ".11111..",
+            ".11.11..",
+            ".11..11.",
+            "111..11.",
+            "........",
+        });
+        check_cell(font, U'g', {
+            "........",
+            "........",
+            ".111.11.",
+            "11..11..",
+            "11..11..",
+            ".11111..",
+            "....11..",
+            "11111...",
+        });
+    }
+
+    TEST_CASE("Pete Rose Pennant Fever FONT0.F16: DYN v1b, the same font at 4 bits a pixel") {
+        const auto data = game_file("pete_rose_pennant_fever", "FONT0.F16");
+        // A DYN v1b file reads as DYN v1a too (twice as tall); detection tries v1b first
+        CHECK(detected(data) == "dyn_v1b");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "DYN v1b");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.glyph_count() == 96);
+        check_same_glyphs(font, load(game_file("pete_rose_pennant_fever", "FONT0.F4")));
+    }
+
+    TEST_CASE("Pete Rose Pennant Fever FONT1.F4: DYN v1a, 6 rows, the letters 5 wide in 8") {
+        const auto data = game_file("pete_rose_pennant_fever", "FONT1.F4");
+        CHECK(detected(data) == "dyn_v1a");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 6);
+        CHECK(font.get_metrics().ascent == 5);
+        CHECK(font.get_glyph(U'R').width() == 8);
+
+        check_cell(font, U'R', {
+            "1111....",
+            "1...1...",
+            "1111....",
+            "1..1....",
+            "1...1...",
+            "........",
+        });
+        check_cell(font, U'y', {
+            "........",
+            ".1..1...",
+            ".1..1...",
+            "..111...",
+            "....1...",
+            ".111....",
+        });
+    }
+
+    TEST_CASE("Pete Rose Pennant Fever FONT1.F16: DYN v1b, the same font at 4 bits a pixel") {
+        const auto data = game_file("pete_rose_pennant_fever", "FONT1.F16");
+        CHECK(detected(data) == "dyn_v1b");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 96);
+        check_same_glyphs(font, load(game_file("pete_rose_pennant_fever", "FONT1.F4")));
     }
 }
