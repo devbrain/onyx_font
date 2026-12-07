@@ -81,11 +81,13 @@ namespace onyx_font::internal::game {
         // =====================================================================
         // JazzFntC: Jazz Jackrabbit's fonts, packed; 8 bits, 0 transparent
         //
-        //   "Digital Dimensions" | 0x1A | u8 space width | u8 baseline | u16 0
+        //   "Digital Dimensions" | 0x1A | u8 space width | u8 line height | u16 0
         //   | per glyph: u16 unpacked size (0: none) | u16 packed size | Jazz RLE of u16 width, u16 height,
         //     pixels
         //
         // Glyph i shows code jazz_c_codes[i] (below 0x20: unused); the data may end before the table.
+        // The line height is how far the game moves down a line; it is often less than the tallest
+        // glyph, so it is no baseline, and the font's baseline comes from its glyphs' ink.
         // =====================================================================
         constexpr std::string_view jazz_c_name = "JazzFntC";
         constexpr std::string_view jazz_c_tag = "Digital Dimensions";
@@ -102,7 +104,6 @@ namespace onyx_font::internal::game {
 
         struct jazz_c_font {
             int space_width = 0;
-            int baseline = 0;
             std::vector<game_glyph> glyphs; // one per table entry read
             std::vector<bool> present;      // entries with a glyph
         };
@@ -115,7 +116,6 @@ namespace onyx_font::internal::game {
             in.require(in.u8(0x12) == 0x1A && in.u16(0x15) == 0, "bad header");
             jazz_c_font font;
             font.space_width = in.u8(0x13);
-            font.baseline = in.u8(0x14);
             std::size_t at = jazz_c_header;
             for (std::size_t i = 0; i < jazz_c_codes.size() && at != in.size(); ++i) {
                 const std::size_t unpacked_size = in.u16(at);
@@ -199,9 +199,6 @@ namespace onyx_font::internal::game {
         desc.name = in.format();
         desc.bits_per_pixel = 8;
         desc.cell_height = cell_height;
-        if (font.baseline != 0) {
-            desc.baseline = font.baseline;
-        }
         return jazz_font(desc, jazz_c_codes, std::move(font.glyphs), font.present, std::move(space));
     }
 }

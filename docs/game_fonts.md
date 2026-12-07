@@ -82,8 +82,10 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
   cell is the font's height, and ink below it makes it taller. Rows a glyph stores below its ink
   do not.
 - **Baseline.** `font_metrics::ascent` is the baseline the file stores, where it has one: Dynamix
-  v4, v5 and v6, ESI, JazzFntC. If the file has none, or stores 0, the baseline is the row where
-  most glyphs' ink ends; glyphs without ink do not vote.
+  v4, v5 and v6, ESI. If the file has none, or stores 0, the baseline is the row where most
+  glyphs' ink ends; glyphs without ink do not vote. JazzFntC's header holds the line height (how
+  far Jazz Jackrabbit moves down a line, often less than the tallest glyph), not a baseline, so
+  its baseline comes from the ink too.
 - **Gap.** BitFonts set one pixel between characters and D2K reads the gap from its header,
   both as `glyph_spacing::c_space`.
 

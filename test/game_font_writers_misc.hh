@@ -196,14 +196,14 @@ namespace onyx_font::test::game {
 
     /// FontFileJazzC.SaveFont: an entry per table index (none: no glyph), packed
     inline std::vector<std::uint8_t> write_jazz_c(const std::vector<std::optional<symbol>>& entries, int space_width,
-                                                  int baseline) {
+                                                  int line_height) {
         std::vector<std::uint8_t> out;
         for (const char c : std::string_view{"Digital Dimensions"}) {
             out.push_back(static_cast<std::uint8_t>(c));
         }
         out.push_back(0x1A);
         out.push_back(static_cast<std::uint8_t>(space_width));
-        out.push_back(static_cast<std::uint8_t>(baseline));
+        out.push_back(static_cast<std::uint8_t>(line_height));
         out.push_back(0);
         out.push_back(0);
         for (const auto& e : entries) {

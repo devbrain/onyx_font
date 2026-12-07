@@ -235,7 +235,7 @@ TEST_SUITE("game fonts: single games and tools") {
         CHECK_FALSE(decoder("jazz").sniff(std::vector<std::uint8_t>{0, 0})); // no glyphs
     }
 
-    TEST_CASE("JazzC: packed glyphs for the table's codes, cp437; missing entries; the space from the header") {
+    TEST_CASE("JazzC: packed glyphs for the table's codes, cp437; missing entries; the space from the header, the baseline from the ink") {
         std::vector<std::optional<symbol>> entries(127);
         for (std::size_t i = 0; i < 116; ++i) {
             if (i % 9 != 4) {
@@ -249,7 +249,6 @@ TEST_SUITE("game fonts: single games and tools") {
         const auto font = decoder("jazz_c").load(data);
         CHECK(font.get_name() == "JazzFntC");
         CHECK(font.get_charset() == charset::cp437);
-        CHECK(font.get_metrics().ascent == 8);
         CHECK(font.get_metrics().pixel_height == 10);
         CHECK(font.get_spacing(U' ').b_space == 6);
         constexpr std::uint8_t table[] = {
@@ -272,6 +271,15 @@ TEST_SUITE("game fonts: single games and tools") {
             }
         }
         CHECK(font.glyph_count() == present + 1);
+
+        // The header's line height is not the baseline: that is the row most glyphs' ink ends on
+        {
+            const std::vector<std::optional<symbol>> lined{make_symbol(3, 5, 0, 200, 1), make_symbol(3, 5, 0, 200, 2),
+                                                           make_symbol(3, 7, 0, 200, 3)};
+            const auto metrics = decoder("jazz_c").load(write_jazz_c(lined, 6, 9)).get_metrics();
+            CHECK(metrics.pixel_height == 7);
+            CHECK(metrics.ascent == 5);
+        }
 
         // The space's own glyph, where it has a size
         auto with_space = entries;
