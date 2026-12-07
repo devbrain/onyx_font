@@ -2,7 +2,8 @@
 // Created by igor on 07/12/2026.
 //
 // Game fonts as the games shipped them. Every glyph of these fonts matches a decoder written
-// separately from the format's description, and the glyphs checked here were checked by eye.
+// separately (Lands of Lore: from the format's header layout; Jazz Jackrabbit: the way OpenJazz
+// reads the files), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -37,10 +38,12 @@ namespace {
         return dec->load(data, 0);
     }
 
-    // The glyph's cell from the top: the font's height, or the glyph's where it is taller.
-    // '.' is transparent, a hex digit the palette index.
+    // The glyph's cell from the top: the font's height, or the glyph's where it is taller. A pixel
+    // is its palette index in hex, one digit in fonts of up to 4 bits and two in 8-bit fonts; dots
+    // are transparent.
     void check_cell(const bitmap_font& font, char32_t code, std::initializer_list<std::string_view> rows) {
         constexpr std::string_view hex = "0123456789ABCDEF";
+        const bool two_digits = font.get_bits_per_pixel() > 4;
         CAPTURE(static_cast<std::uint32_t>(code));
         REQUIRE(font.has_glyph(code));
         const auto glyph = font.get_glyph(code);
@@ -52,7 +55,15 @@ namespace {
             std::string row;
             for (std::uint16_t x = 0; x < glyph.width(); ++x) {
                 const auto v = y < glyph.height() ? glyph.value(x, y) : transparent;
-                row += v == transparent ? '.' : hex[v & 0x0Fu];
+                if (v == transparent) {
+                    row += two_digits ? ".." : ".";
+                    continue;
+                }
+                const auto index = static_cast<std::size_t>(v);
+                if (two_digits) {
+                    row += hex[index >> 4];
+                }
+                row += hex[index & 0x0F];
             }
             CAPTURE(y);
             CHECK(row == expected);
@@ -177,6 +188,179 @@ TEST_SUITE("game fonts: real files") {
             "...........",
             "...........",
             "...........",
+        });
+    }
+
+    TEST_CASE("Jazz Jackrabbit FONT2.0FN: JazzFntC; the header's line height (10) is not the baseline (8)") {
+        const auto data = game_file("jazz_jackrabbit", "FONT2.0FN");
+        CHECK(detected(data) == "jazz_c");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "JazzFntC");
+        CHECK(font.get_charset() == charset::cp437);
+        CHECK(font.get_bits_per_pixel() == 8);
+        CHECK(font.get_transparent() == 0);
+        CHECK(font.glyph_count() == 117);
+        CHECK(font.get_metrics().pixel_height == 11);
+        CHECK(font.get_metrics().ascent == 8);
+        CHECK(font.get_spacing(U' ').b_space == 4);
+
+        check_cell(font, U'A', {
+            "..............",
+            "....1810101010",
+            "..18101B....10",
+            "..101B......10",
+            "..10........10",
+            "..101010101010",
+            "..10........10",
+            "..10........10",
+            "..............",
+            "..............",
+            "..............",
+        });
+        check_cell(font, U'g', {
+            "..........",
+            "..........",
+            "..........",
+            "1A1010101A",
+            "101C....10",
+            "10......10",
+            "1A10101010",
+            "........10",
+            "........10",
+            "..1010101A",
+            "..........",
+        });
+    }
+
+    TEST_CASE("Jazz Jackrabbit FONTINY.0FN: JazzFntC; descenders run past the baseline (9) and the line height (10)") {
+        const auto data = game_file("jazz_jackrabbit", "FONTINY.0FN");
+        CHECK(detected(data) == "jazz_c");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 78);
+        CHECK(font.get_last_char() == U'z');
+        CHECK(font.get_metrics().pixel_height == 12);
+        CHECK(font.get_metrics().ascent == 9);
+        CHECK(font.get_spacing(U' ').b_space == 5);
+
+        check_cell(font, U'j', {
+            "....",
+            "..10",
+            "..16",
+            "....",
+            "..10",
+            "..10",
+            "..10",
+            "..10",
+            "..10",
+            "..10",
+            "1610",
+            "1010",
+        });
+    }
+
+    TEST_CASE("Jazz Jackrabbit FONTMN1.0FN: JazzFntC with capitals and digits only") {
+        const auto data = game_file("jazz_jackrabbit", "FONTMN1.0FN");
+        CHECK(detected(data) == "jazz_c");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 37);
+        CHECK(font.has_glyph(U'Z'));
+        CHECK(font.has_glyph(U'9'));
+        CHECK_FALSE(font.has_glyph(U'a'));
+        CHECK(font.get_metrics().pixel_height == 22);
+        CHECK(font.get_metrics().ascent == 21);
+        CHECK(font.get_spacing(U' ').b_space == 12);
+
+        check_cell(font, U'I', {
+            "................",
+            "................",
+            "..E1E1E1E1E1E1..",
+            "E1E4E6E6E6E6E4E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E6E7E7E7E7E6E1",
+            "E1E4E6E6E6E6E4E1",
+            "..E1E1E1E1E1E1..",
+            "................",
+        });
+    }
+
+    TEST_CASE("Jazz Jackrabbit FONTMN2.0FN: JazzFntC; small capitals at A-Z, big ones at a-z") {
+        const auto data = game_file("jazz_jackrabbit", "FONTMN2.0FN");
+        CHECK(detected(data) == "jazz_c");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 77);
+        CHECK(font.get_metrics().pixel_height == 19);
+        CHECK(font.get_metrics().ascent == 10);
+        CHECK(font.get_glyph(U'J').width() == 9);
+        CHECK(font.get_glyph(U'J').height() == 10);
+        CHECK(font.get_glyph(U'j').width() == 9);
+        CHECK(font.get_glyph(U'j').height() == 18);
+    }
+
+    TEST_CASE("Jazz Jackrabbit FONTBIG.0FN: JazzFntC; a 66 x 32 picture in the '+' slot makes the cell 32 high") {
+        const auto data = game_file("jazz_jackrabbit", "FONTBIG.0FN");
+        CHECK(detected(data) == "jazz_c");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 117);
+        CHECK(font.get_glyph(U'+').width() == 66);
+        CHECK(font.get_glyph(U'+').height() == 32);
+        CHECK(font.get_metrics().pixel_height == 32);
+        CHECK(font.get_metrics().ascent == 10);
+    }
+
+    TEST_CASE("Jazz Jackrabbit FONTS.000: JazzFnt in Mode X planes; 0xFE is transparent, 0 is black") {
+        const auto data = game_file("jazz_jackrabbit", "FONTS.000");
+        CHECK(detected(data) == "jazz");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "JazzFnt");
+        CHECK(font.get_bits_per_pixel() == 8);
+        CHECK(font.get_transparent() == 0xFE);
+        CHECK(font.glyph_count() == 38);
+        CHECK(font.has_glyph(U'%'));
+        CHECK(font.get_metrics().pixel_height == 21);
+        CHECK(font.get_metrics().ascent == 19);
+        CHECK(font.get_spacing(U' ').b_space == 13);
+
+        check_cell(font, U'I', {
+            "..0F0F0F0F0F0F..",
+            "0F0602020202060F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0200000000020F",
+            "0F0602020202060F",
+            "..0F0F0F0F0F0F..",
+            "................",
+            "................",
         });
     }
 }
