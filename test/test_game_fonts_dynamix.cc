@@ -224,29 +224,61 @@ TEST_SUITE("game fonts: Dynamix") {
         }
     }
 
-    TEST_CASE("DYN v6: 8-bit glyphs of their own widths, the blocks at offsets in the header") {
-        auto syms = symbols(70, 255, {3, 0, 9, 5}, 12);
-        syms[10] = syms[2];
-        for (const bool optimise : {false, true}) {
-            CAPTURE(optimise);
-            const auto data = write_dyn_v6(syms, 0x20, 9, 12, 10, optimise);
-            CHECK(detected(data) == "dyn_v6");
-            const auto font = decoder("dyn_v6").load(data);
-            CHECK(font.get_name() == "DYN v6");
-            CHECK(font.get_bits_per_pixel() == 8);
-            CHECK(font.get_first_char() == 0x20);
-            CHECK(font.get_last_char() == 0x20 + 69);
-            CHECK(font.get_metrics().pixel_height == 12);
-            CHECK(font.get_metrics().ascent == 10);
-            check_glyphs(font, 0x20, syms, 12);
+    TEST_CASE("DYN v6: glyphs of their own widths at offsets in the header, 8 bits (flags 3) or 1 (flags 1)") {
+        for (const unsigned flags : {3u, 1u}) {
+            CAPTURE(flags);
+            const bool byte_pixels = flags == 3u;
+            auto syms = symbols(70, byte_pixels ? 255 : 1, {3, 0, 9, 5}, 12);
+            syms[10] = syms[2];
+            for (const bool optimise : {false, true}) {
+                CAPTURE(optimise);
+                const auto data = write_dyn_v6(syms, 0x20, 9, 12, flags, 10, optimise);
+                CHECK(detected(data) == "dyn_v6");
+                const auto font = decoder("dyn_v6").load(data);
+                CHECK(font.get_name() == "DYN v6");
+                CHECK(font.get_bits_per_pixel() == (byte_pixels ? 8 : 1));
+                CHECK(font.get_first_char() == 0x20);
+                CHECK(font.get_last_char() == 0x20 + 69);
+                CHECK(font.get_metrics().pixel_height == 12);
+                check_glyphs(font, 0x20, syms, 12);
+            }
         }
-        auto data = write_dyn_v6(syms, 0x20, 9, 12, 10, false);
+        auto data = write_dyn_v6(symbols(70, 255, {3, 0, 9, 5}, 12), 0x20, 9, 12, 3, 10, false);
         auto wider = data;
         wider[0x18] = 8; // glyph 2 is 9 wide
         CHECK_FALSE(decoder("dyn_v6").sniff(wider));
         auto past = data;
         put_u32(past, 0x10, static_cast<std::uint32_t>(data.size())); // glyph data past the end
         CHECK_FALSE(decoder("dyn_v6").sniff(past));
+        auto flags = data;
+        flags[0x14] = 4; // no such flag
+        CHECK_FALSE(decoder("dyn_v6").sniff(flags));
+    }
+
+    TEST_CASE("DYN v6: glyphs of the font's width one after another, 8 bits (flags 2) or 1 (flags 0)") {
+        for (const unsigned flags : {2u, 0u}) {
+            CAPTURE(flags);
+            const bool byte_pixels = flags == 2u;
+            const auto syms = symbols(40, byte_pixels ? 255 : 1, {11}, 9);
+            const auto data = write_dyn_v6(syms, 0x30, 11, 9, flags, 0, false);
+            CHECK(detected(data) == "dyn_v6");
+            const auto font = decoder("dyn_v6").load(data);
+            CHECK(font.get_bits_per_pixel() == (byte_pixels ? 8 : 1));
+            CHECK(font.get_first_char() == 0x30);
+            CHECK(font.get_last_char() == 0x30 + 39);
+            check_glyphs(font, 0x30, syms, 9);
+
+            // The offsets and widths are not read: anywhere, even past the end
+            auto tables = data;
+            put_u32(tables, 0x08, 0xFFFF);
+            put_u32(tables, 0x0C, 0xFFFF);
+            check_glyphs(decoder("dyn_v6").load(tables), 0x30, syms, 9);
+
+            auto short_by_one = data;
+            short_by_one.pop_back();
+            put_u32(short_by_one, 4, static_cast<std::uint32_t>(short_by_one.size() - 8));
+            CHECK_FALSE(decoder("dyn_v6").sniff(short_by_one));
+        }
     }
 
     TEST_CASE("DYN SQ5: Sierra's font resource; glyphs of their own sizes, the line height the cell's") {

@@ -219,31 +219,40 @@ namespace onyx_font::test::game {
         return out;
     }
 
-    /// FontFileDynV6.SaveFont: 8-bit symbols of the font's height from code `first`
+    /// FontFileDynV6.SaveFont, but byte 0x0C the flags Front Page Sports Football Pro reads there
+    /// (the editor wrote its width less its baseline): bit 0, symbols of their own widths, each
+    /// found through the offsets and widths; without it, every symbol the font's width, one after
+    /// another, and no tables. Bit 1, a byte a pixel; without it, 1 bit in rows of whole bytes.
     inline std::vector<std::uint8_t> write_dyn_v6(const std::vector<symbol>& symbols, int first, int font_width,
-                                                  int font_height, int baseline, bool optimise) {
+                                                  int font_height, unsigned flags, int underline, bool optimise) {
+        const bool own_widths = (flags & 0x01u) != 0;
+        const bool byte_pixels = (flags & 0x02u) != 0;
         std::vector<std::vector<std::uint8_t>> images;
         for (const auto& s : symbols) {
-            images.push_back(s.pixels);
+            REQUIRE((own_widths || s.width == font_width));
+            images.push_back(byte_pixels ? s.pixels : from_8bit(s.pixels, s.width, s.height, 1, true));
         }
-        std::size_t data_size = 0;
-        const auto offsets = image_index(images, data_size, true, optimise);
         const std::size_t n = symbols.size();
-        const std::size_t offsets_at = 0x12;
-        const std::size_t widths_at = offsets_at + n * 2;
-        const std::size_t data_at = widths_at + n;
+        std::vector<std::size_t> offsets;
+        if (own_widths) {
+            std::size_t data_size = 0;
+            offsets = image_index(images, data_size, true, optimise);
+        }
+        const std::size_t offsets_at = own_widths ? 0x12 : 0;
+        const std::size_t widths_at = own_widths ? offsets_at + n * 2 : 0;
+        const std::size_t data_at = own_widths ? widths_at + n : 0x12;
         std::vector<std::uint8_t> out(8 + data_at, 0);
         put_tag(out, 0, "FNT:");
         put_u32(out, 0x08, static_cast<std::uint32_t>(offsets_at));
         put_u32(out, 0x0C, static_cast<std::uint32_t>(widths_at));
         put_u32(out, 0x10, static_cast<std::uint32_t>(data_at));
-        out[0x14] = static_cast<std::uint8_t>(font_width - baseline);
-        out[0x15] = static_cast<std::uint8_t>(baseline);
+        out[0x14] = static_cast<std::uint8_t>(flags);
+        out[0x15] = static_cast<std::uint8_t>(underline);
         out[0x16] = static_cast<std::uint8_t>(first);
         out[0x17] = static_cast<std::uint8_t>(n);
         out[0x18] = static_cast<std::uint8_t>(font_width);
         out[0x19] = static_cast<std::uint8_t>(font_height);
-        for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t i = 0; own_widths && i < n; ++i) {
             put_u16(out, 8 + offsets_at + i * 2, static_cast<unsigned>(offsets[i]));
             out[8 + widths_at + i] = static_cast<std::uint8_t>(symbols[i].width);
         }

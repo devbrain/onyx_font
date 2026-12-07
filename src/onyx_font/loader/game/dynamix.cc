@@ -233,18 +233,26 @@ namespace onyx_font::internal::game {
         }
 
         // =====================================================================
-        // Dynamix v6: glyphs of their own widths, 8 bits (Front Page Sports Football Pro)
+        // Dynamix v6: glyphs of 1 or 8 bits, of their own widths or the font's (Front Page Sports
+        // Football Pro)
         //
         //   "FNT:" | u32 size of the rest | u32 offsets | u32 widths | u32 glyph data (each from 8)
-        //   | u8 | u8 baseline | u8 first code | u8 glyphs | u8 width | u8 height
+        //   | u8 flags | u8 baseline | u8 first code | u8 glyphs | u8 width | u8 height
         //
-        // Offsets u16 (from the glyph data), widths u8, a byte a pixel.
+        // The flags, as the game draws (the editor read them as an unknown byte):
+        //   bit 0  glyphs of their own widths: glyph i is widths[i] (u8) wide, at glyph data +
+        //          offsets[i] (u16). Without it, every glyph is the font's width, one after another,
+        //          and the offsets and widths are not read.
+        //   bit 1  a byte a pixel. Without it, 1 bit: rows of ceil(width / 8) bytes.
         // =====================================================================
         constexpr std::string_view dyn_v6_name = "DYN v6";
+        constexpr unsigned dyn_v6_own_widths = 0x01;
+        constexpr unsigned dyn_v6_byte_pixels = 0x02;
 
         struct dyn_v6_layout {
             int height = 0;
             int baseline = 0;
+            int bits = 0;
             char32_t first = 0;
             std::vector<glyph_place> glyphs;
         };
@@ -259,11 +267,11 @@ namespace onyx_font::internal::game {
                 in.require(offset <= in.size(), "the", what, "start past the end");
                 return offset;
             };
-            const std::size_t offsets = block(0x08, "offsets");
-            const std::size_t widths = block(0x0C, "widths");
-            const std::size_t glyph_data = block(0x10, "glyphs");
+            const unsigned flags = in.u8(0x14);
+            in.require(flags <= (dyn_v6_own_widths | dyn_v6_byte_pixels), "unknown flags", flags);
 
             dyn_v6_layout layout;
+            layout.bits = (flags & dyn_v6_byte_pixels) != 0 ? 8 : 1;
             layout.baseline = in.u8(0x15);
             layout.first = in.u8(0x16);
             const std::size_t count = in.u8(0x17);
@@ -272,13 +280,26 @@ namespace onyx_font::internal::game {
             in.require(count > 0, "the font has no glyphs");
             in.require(layout.first + count <= 0x100, "the glyphs run past code 255");
             in.require(width > 0 && layout.height > 0, "the font is", width, "x", layout.height);
+            const auto glyph_bytes = [&layout](int glyph_width) {
+                return packed_row_bytes(glyph_width, layout.bits) * static_cast<std::size_t>(layout.height);
+            };
+
+            const std::size_t glyph_data = block(0x10, "glyphs");
+            const bool own_widths = (flags & dyn_v6_own_widths) != 0;
+            const std::size_t offsets = own_widths ? block(0x08, "offsets") : 0;
+            const std::size_t widths = own_widths ? block(0x0C, "widths") : 0;
             for (std::size_t i = 0; i < count; ++i) {
                 glyph_place place;
-                place.offset = glyph_data + in.u16(offsets + i * 2);
-                place.width = in.u8(widths + i);
-                in.require(place.width <= width, "glyph", i, "is", place.width, "wide, more than the font's", width);
-                (void)in.bytes(place.offset,
-                               static_cast<std::size_t>(place.width) * static_cast<std::size_t>(layout.height));
+                if (own_widths) {
+                    place.offset = glyph_data + in.u16(offsets + i * 2);
+                    place.width = in.u8(widths + i);
+                    in.require(place.width <= width, "glyph", i, "is", place.width, "wide, more than the font's",
+                               width);
+                } else {
+                    place.offset = glyph_data + i * glyph_bytes(width);
+                    place.width = width;
+                }
+                (void)in.bytes(place.offset, glyph_bytes(place.width));
                 layout.glyphs.push_back(place);
             }
             return layout;
@@ -385,12 +406,12 @@ namespace onyx_font::internal::game {
             game_glyph g;
             g.width = place.width;
             g.height = layout.height;
-            g.pixels = unpack(in, place.offset, g.width, g.height, 8, bit_order::msb_first);
+            g.pixels = unpack(in, place.offset, g.width, g.height, layout.bits, bit_order::msb_first);
             glyphs.push_back(std::move(g));
         }
         font_desc desc;
         desc.name = in.format();
-        desc.bits_per_pixel = 8;
+        desc.bits_per_pixel = static_cast<std::uint8_t>(layout.bits);
         desc.cell_height = layout.height;
         if (layout.baseline != 0) {
             desc.baseline = layout.baseline;

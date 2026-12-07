@@ -33,7 +33,7 @@ formats (Windows, GEM, BGI). The **Bits** column gives bits per pixel.
 | `dyn_v3` | DYN v3 | .fnt | 1 | Die Hard, MechWarrior, A-10 Tank Killer, F-14 Tomcat, Ghostbusters II, Rise of the Dragon, ... |
 | `dyn_v4` | DYN v4 | .fnt | 1 | Red Baron, Rise of the Dragon, Heart of China, Willy Beamish, Betrayal at Krondor, The Incredible Machine, ... |
 | `dyn_v5` | DYN v5 | .fnt | 8 | Betrayal at Krondor, Front Page Sports Football |
-| `dyn_v6` | DYN v6 | .fon | 8 | Front Page Sports Football Pro |
+| `dyn_v6` | DYN v6 | .fon | 1, 8 | Front Page Sports Football Pro |
 | `ww_bitfont` | WW BitFont (RA2) | .fnt | 1 | Command & Conquer: Red Alert 2 |
 | `ww_bitfont_nox` | WW BitFont (NoX) | .fnt | 1 | Nox |
 | `ww_bitfont_unicode` | WW BitFont (Unicode) | .fnt | 1 | Command & Conquer: Red Alert 2 |
@@ -122,6 +122,9 @@ exceptions:
   unsigned, and onyx_font reads them unsigned.
 - Packed data that ends early, an RLE run of no bytes, and an LZW code past the entry being
   made are refused. The editor filled zeros or read garbage.
+- DYN v6's byte 0x14 is read as flags, as Front Page Sports Football Pro reads it: glyphs of 1
+  bit, and glyphs all of the font's width without offset and width tables. The editor read only
+  8-bit glyphs of their own widths, and wrote its width less its baseline into that byte.
 - In the baseline heuristic, the digits and lowercase letters decide when they agree; glyphs
   without ink do not vote (in the editor they voted for row 0), and equal glyphs vote once (in
   the editor each copy voted).
