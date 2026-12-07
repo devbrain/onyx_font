@@ -7,7 +7,8 @@
 // Rise of the Dragon: the way ScummVM's Dynamix engine reads them; Space Quest V: the way
 // ScummVM's SCI engine reads them; Tiberian Sun: from the format's header layout; Red Alert 2:
 // from the header layouts, "fonT" in the field order of YRpp's BitFont; Eye of the Beholder: the
-// way ScummVM's Kyra engine reads them), and the glyphs checked here were checked by eye.
+// way ScummVM's Kyra engine reads them; Sherlock Holmes: the way ScummVM's Sherlock engine reads
+// them), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -801,6 +802,8 @@ TEST_SUITE("game fonts: real files") {
         CHECK(font.glyph_count() == 29655);
         CHECK(font.get_codes().size() == 34193);
         CHECK(font.get_metrics().pixel_height == 17);
+        // The Latin letters' baseline, though the ideographs reach row 16
+        CHECK(font.get_metrics().ascent == 13);
 
         check_cell(font, U'R', {
             "......",
@@ -986,6 +989,99 @@ TEST_SUITE("game fonts: real files") {
             "..11....",
             ".11.....",
             "........",
+        });
+    }
+
+    TEST_CASE("Sherlock Holmes FONT1.VGS: MythFont, 8-bit glyphs at their y offsets; the capitals dip below the baseline") {
+        const auto data = game_file("sherlock_holmes", "FONT1.VGS");
+        CHECK(detected(data) == "mythos");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "MythFont");
+        CHECK(font.get_bits_per_pixel() == 8);
+        CHECK(font.get_transparent() == 0xFF);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7E);
+        CHECK(font.glyph_count() == 95);
+        CHECK(font.get_metrics().pixel_height == 10);
+        // The lowercase letters' and digits' row: every capital and g j y f ( ) , $ end one lower,
+        // 42 glyphs to the 41 on the baseline
+        CHECK(font.get_metrics().ascent == 8);
+        // The game's spacing: a space advances 5, a character its width + 1
+        CHECK(font.get_spacing(U' ').b_space == 4);
+        CHECK(font.get_spacing(U' ').c_space == 1);
+        CHECK(font.get_spacing(U'H').c_space == 1);
+
+        check_cell(font, U'H', {
+            "................",
+            "..000000......00",
+            "00..0000....0000",
+            "....0000....0000",
+            "....000000000000",
+            "....0000....0000",
+            "....0000....0000",
+            "....0000....0000",
+            "000000......00..",
+            "................",
+        });
+        check_cell(font, U'a', {
+            "............",
+            "............",
+            "............",
+            "....000000..",
+            "..00..0000..",
+            "0000..0000..",
+            "0000..000000",
+            "..0000..00..",
+            "............",
+            "............",
+        });
+        check_cell(font, U'g', {
+            "............",
+            "............",
+            "............",
+            "..0000000000",
+            "0000..0000..",
+            "0000..0000..",
+            "..00000000..",
+            "0000..0000..",
+            "..000000....",
+            "............",
+        });
+    }
+
+    TEST_CASE("Sherlock Holmes FONT2.VGS: MythFont, the smaller font") {
+        const auto data = game_file("sherlock_holmes", "FONT2.VGS");
+        CHECK(detected(data) == "mythos");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 95);
+        CHECK(font.get_metrics().pixel_height == 10);
+        CHECK(font.get_metrics().ascent == 8);
+
+        check_cell(font, U'S', {
+            "..........",
+            "..000000..",
+            "00......00",
+            "00........",
+            "..000000..",
+            "........00",
+            "........00",
+            "00......00",
+            "..000000..",
+            "..........",
+        });
+        check_cell(font, U'p', {
+            "..........",
+            "..........",
+            "..........",
+            "..000000..",
+            "0000....00",
+            "..00....00",
+            "..00....00",
+            "..000000..",
+            "..00......",
+            "..00......",
         });
     }
 }
