@@ -102,6 +102,10 @@ exceptions:
 
 ## Where onyx_font differs from the editor
 
+- WWFont v4 does not check the file size in its header. Tiberian Sun's six fonts all claim 9,798
+  bytes and all carry leftover bytes after their glyphs (in four, the tail of the older font Red
+  Alert 2 ships). Every glyph's data must lie inside the file instead. The editor refused five of
+  the six.
 - The editor's BitFont loader accepted any signature. onyx_font needs "FoNt" or "tNoF".
 - The editor's Unicode BitFont loader stopped at the first unused table entry. onyx_font reads
   every entry the table points to.

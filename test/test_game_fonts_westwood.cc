@@ -128,6 +128,30 @@ TEST_SUITE("game fonts: Westwood") {
         CHECK(font.get_metrics().ascent == 11);
     }
 
+    TEST_CASE("WWFont v4 does not check the size in its header (Tiberian Sun's are stale) but refuses glyphs past the end") {
+        const auto syms = symbols(16, 255, {4, 3}, 6);
+        const auto data = write_ww_v3v4(syms, 6, 4, true);
+
+        // Tiberian Sun: another file's size, an older font's bytes after the glyphs
+        for (const unsigned size : {9798U, 40U}) {
+            CAPTURE(size);
+            auto stale = data;
+            put_u16(stale, 0, size);
+            stale.insert(stale.end(), 300, 0x5A);
+            CHECK(detected(stale) == "ww_v4");
+            const auto font = decoder("ww_v4").load(stale);
+            CHECK(font.get_last_char() == 15);
+            for (char32_t c = 0; c < 16; ++c) {
+                check_glyph(font, c, syms[c], 6);
+            }
+        }
+
+        auto cut = data;
+        cut.pop_back(); // the last glyph's last pixel
+        CHECK_FALSE(decoder("ww_v4").sniff(cut));
+        CHECK_THROWS((void)decoder("ww_v4").load(cut));
+    }
+
     TEST_CASE("WWFont v3 refuses a size that is not the file's, a glyph taller than the font, a short file") {
         const auto syms = symbols(16, 15, {4}, 6);
         auto data = write_ww_v3v4(syms, 6, 4, false);

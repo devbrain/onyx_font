@@ -64,6 +64,8 @@ namespace onyx_font::internal::game {
         //   | u16 data block | u16 heights block | u16 | u8 | u8 last glyph (v3) | u8 height | u8 width
         //
         // Offsets are u16 per glyph (v4: from the data block), widths u8, heights u8 offset + u8 height.
+        // Tiberian Sun's v4 fonts leave the file size stale (9798 in all of them, whatever their
+        // size) and carry leftover bytes after their glyphs, so v4 does not check it.
         // =====================================================================
         constexpr std::string_view ww_v3_name = "WWFont v3";
         constexpr std::string_view ww_v4_name = "WWFont v4";
@@ -80,10 +82,13 @@ namespace onyx_font::internal::game {
 
         ww_v3_layout read_ww_v3v4(const reader& in, bool v4) {
             in.require(in.size() >= 0x14, "the file is too short for the header");
-            in.require(in.u16(0) == in.size(), "the size in the header,", in.u16(0), ", is not the file's", in.size());
             const auto format = in.u8(2);
             in.require(format == 0x00 || format == 0x02, "unknown format", static_cast<unsigned>(format));
             in.require((format == 0x02) == v4, "the format byte", static_cast<unsigned>(format), "is the other version's");
+            if (!v4) {
+                in.require(in.u16(0) == in.size(), "the size in the header,", in.u16(0), ", is not the file's",
+                           in.size());
+            }
 
             ww_v3_layout layout;
             layout.v4 = v4;
@@ -112,6 +117,15 @@ namespace onyx_font::internal::game {
                 const int height = in.u8(layout.heights_block + i * 2 + 1);
                 in.require(height <= layout.height, "glyph", i, "is", height, "rows high, more than the font's",
                            layout.height);
+            }
+            if (v4) {
+                // In place of the size: every glyph's data lies inside the file
+                for (std::size_t i = 0; i < layout.count; ++i) {
+                    const std::size_t offset = layout.data_block + in.u16(layout.offsets_block + i * 2);
+                    const std::size_t bytes = static_cast<std::size_t>(in.u8(layout.widths_block + i)) *
+                                              in.u8(layout.heights_block + i * 2 + 1);
+                    in.require(offset + bytes <= in.size(), "glyph", i, "runs past the end");
+                }
             }
             return layout;
         }
