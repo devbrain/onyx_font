@@ -15,7 +15,8 @@
 // Wargame Construction Set: the way the editor reads it, the BIOS's 8 x 8 font layout the game
 // hands it to; Transylvania: the way the editor reads it, its 96 glyphs the way ScummVM's
 // Comprehend engine and the game's own code read them; Kings of the Beach: the way the editor
-// reads it, and the game's drawing code too), and the glyphs checked here were checked by eye.
+// reads it, and the game's drawing code too; Nox: the way OpenNox's decoder reads them, the "tNoF"
+// ones the way the editor does too), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -1728,6 +1729,135 @@ TEST_SUITE("game fonts: real files") {
             "11111",
             "11111",
             ".....",
+        });
+    }
+
+    // Nox's fonts, the Western release's (its small.fnt holds default.fnt's bytes): "tNoF", one
+    // range of codes from glyph 0, and number.fnt's short header
+    TEST_CASE("Nox default.fnt: WW BitFont (NoX), one range of codes 0x20-0xFF, 9 rows, one pixel apart") {
+        const auto data = game_file("nox", "default.fnt");
+        CHECK(detected(data) == "ww_bitfont_nox");
+        const auto font = load(data);
+        CHECK(font.get_name() == "WW BitFont (NoX)");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_charset() == charset::latin1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0xFF);
+        CHECK(font.glyph_count() == 224);
+        CHECK(font.get_metrics().pixel_height == 9);
+        CHECK(font.get_metrics().ascent == 7);
+        CHECK(font.get_spacing(U'A').c_space == 1);
+
+        check_cell(font, U'A', {
+            "..11..",
+            "..11..",
+            ".1..1.",
+            ".1..1.",
+            ".1111.",
+            "1....1",
+            "1....1",
+            "......",
+            "......",
+        });
+        check_cell(font, U'g', {
+            "....",
+            "....",
+            ".111",
+            "1..1",
+            "1..1",
+            "1..1",
+            ".111",
+            "...1",
+            "111.",
+        });
+        check_cell(font, 0xE9, { // e acute
+            "..1.",
+            ".1..",
+            ".11.",
+            "1..1",
+            "1111",
+            "1...",
+            ".11.",
+            "....",
+            "....",
+        });
+    }
+
+    TEST_CASE("Nox large.fnt: WW BitFont (NoX), one range of codes 0x1F-0xFF, 15 rows") {
+        const auto data = game_file("nox", "large.fnt");
+        CHECK(detected(data) == "ww_bitfont_nox");
+        const auto font = load(data);
+        CHECK(font.get_first_char() == 0x1F);
+        CHECK(font.get_last_char() == 0xFF);
+        CHECK(font.glyph_count() == 225);
+        CHECK(font.get_metrics().pixel_height == 15);
+        CHECK(font.get_metrics().ascent == 12);
+
+        check_cell(font, U'A', {
+            "...........",
+            ".....11....",
+            "....111....",
+            "....1111...",
+            "...11.11...",
+            "...11.11...",
+            "...11..11..",
+            "..1111111..",
+            "..11111111.",
+            ".11.....11.",
+            ".11......11",
+            "11.......11",
+            "...........",
+            "...........",
+            "...........",
+        });
+        check_cell(font, U'g', {
+            ".......",
+            ".......",
+            ".......",
+            ".......",
+            ".111...",
+            "11..111",
+            "11..11.",
+            "11..11.",
+            "11..11.",
+            ".1111..",
+            "111111.",
+            "11...11",
+            "11...11",
+            "1111111",
+            ".1111..",
+        });
+    }
+
+    TEST_CASE("Nox number.fnt: WW BitFont (NoX, short header), the digits in 6 rows") {
+        const auto data = game_file("nox", "number.fnt");
+        CHECK(detected(data) == "ww_bitfont_nox_short");
+        const auto font = load(data);
+        CHECK(font.get_name() == "WW BitFont (NoX, short header)");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == U'0');
+        CHECK(font.get_last_char() == U'9');
+        CHECK(font.glyph_count() == 10);
+        CHECK_FALSE(font.has_glyph(U' '));
+        CHECK(font.get_metrics().pixel_height == 6);
+        CHECK(font.get_metrics().ascent == 6);
+        CHECK(font.get_spacing(U'0').c_space == 1);
+
+        check_cell(font, U'0', {
+            ".111.",
+            "11.11",
+            "11.11",
+            "11.11",
+            "11.11",
+            ".111.",
+        });
+        check_cell(font, U'7', {
+            "11111",
+            "...11",
+            "..11.",
+            ".11..",
+            ".11..",
+            ".11..",
         });
     }
 }
