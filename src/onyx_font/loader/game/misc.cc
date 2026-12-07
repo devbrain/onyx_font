@@ -205,7 +205,8 @@ namespace onyx_font::internal::game {
         //   | u8 y offset | data
         //
         // Packed data: u16 size (the 8 header bytes counted), then flag RLE or collapsed transparency.
-        // The space is 4 pixels wide.
+        // The space is 4 pixels wide. Sherlock Holmes sets one pixel between characters, so a
+        // character advances its width + 1 and a space 5.
         // =====================================================================
         constexpr std::string_view mythos_name = "MythFont";
         constexpr std::uint8_t mythos_transparent = 0xFF;
@@ -451,6 +452,7 @@ namespace onyx_font::internal::game {
         desc.bits_per_pixel = 8;
         desc.transparent = mythos_transparent;
         desc.cell_height = cell_height;
+        desc.gap = 1;
         return make_font(desc, 0x20, std::move(glyphs));
     }
 

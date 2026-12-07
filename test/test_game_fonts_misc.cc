@@ -356,7 +356,7 @@ TEST_SUITE("game fonts: single games and tools") {
         CHECK(sparse_font.get_spacing(U' ').b_space == 3);
     }
 
-    TEST_CASE("Mythos: 8-bit glyphs from 0x21, raw, flag RLE or collapsed transparency; the space 4 wide") {
+    TEST_CASE("Mythos: 8-bit glyphs from 0x21, raw, flag RLE or collapsed transparency; the space 4 wide, one pixel apart") {
         std::vector<symbol> syms;
         for (std::size_t i = 0; i < 60; ++i) {
             auto s = make_symbol(3 + static_cast<int>(i % 9), 4 + static_cast<int>(i % 5), static_cast<int>(i % 3),
@@ -377,6 +377,9 @@ TEST_SUITE("game fonts: single games and tools") {
         CHECK(font.get_first_char() == 0x20);
         CHECK(font.get_last_char() == 0x20 + 60);
         CHECK(font.get_spacing(U' ').b_space == 4);
+        // Sherlock Holmes sets one pixel between characters: a space advances 5
+        CHECK(font.get_spacing(U' ').c_space == 1);
+        CHECK(font.get_spacing(0x21).c_space == 1);
         CHECK(font.get_metrics().pixel_height == 10); // 8 rows 2 down
         check_glyphs(font, 0x21, syms, 10);
 

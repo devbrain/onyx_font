@@ -93,8 +93,9 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
 
   JazzFntC's header holds the line height (how far Jazz Jackrabbit moves down a line, often less
   than the tallest glyph), not a baseline, so its baseline comes from the ink too.
-- **Gap.** BitFonts set one pixel between characters and D2K reads the gap from its header,
-  both as `glyph_spacing::c_space`.
+- **Gap.** BitFonts and MythFont set one pixel between characters (a MythFont space then
+  advances 5, as Sherlock Holmes draws it) and D2K reads the gap from its header, all as
+  `glyph_spacing::c_space`.
 
 ## Character sets
 
@@ -122,6 +123,7 @@ exceptions:
 - In the baseline heuristic, the digits and lowercase letters decide when they agree; glyphs
   without ink do not vote (in the editor they voted for row 0), and equal glyphs vote once (in
   the editor each copy voted).
+- MythFont sets one pixel between characters, as Sherlock Holmes draws them; the editor set none.
 - Some files are refused because the editor could not load them either: it threw an exception
   outside its "not this format" errors. Examples:
   - JazzFnt with more glyphs than its table;
