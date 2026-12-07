@@ -5,7 +5,9 @@
 // separately (Lands of Lore: from the format's header layout; Jazz Jackrabbit: the way OpenJazz
 // reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor and
 // Rise of the Dragon: the way ScummVM's Dynamix engine reads them; Space Quest V: the way
-// ScummVM's SCI engine reads them), and the glyphs checked here were checked by eye.
+// ScummVM's SCI engine reads them; Tiberian Sun: from the format's header layout; Red Alert 2:
+// from the header layouts, "fonT" in the field order of YRpp's BitFont), and the glyphs checked
+// here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -717,6 +719,201 @@ TEST_SUITE("game fonts: real files") {
             "111..",
             ".....",
             ".....",
+        });
+    }
+
+    TEST_CASE("Tiberian Sun 6POINT.FNT: WWFont v4 whose header size is stale and whose glyphs an older font's bytes follow") {
+        const auto data = game_file("tiberian_sun", "6POINT.FNT");
+        // The header claims 9,798 bytes, like every Tiberian Sun font
+        CHECK(data.size() == 15277);
+        CHECK((data[0] | data[1] << 8) == 9798);
+        CHECK(detected(data) == "ww_v4");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "WWFont v4");
+        CHECK(font.get_bits_per_pixel() == 8);
+        CHECK(font.get_first_char() == 0);
+        CHECK(font.get_last_char() == 254);
+        CHECK(font.glyph_count() == 255);
+        CHECK(font.get_metrics().pixel_height == 10);
+        CHECK(font.get_metrics().ascent == 10); // no descenders: the outline's bottom row
+
+        check_cell(font, U'T', {
+            "..............",
+            "..0202020202..",
+            "02010101010102",
+            "..0202010202..",
+            "....020102....",
+            "....020102....",
+            "....020102....",
+            "....020102....",
+            "....020102....",
+            "......02......",
+        });
+        check_cell(font, U'g', {
+            "................",
+            "................",
+            "....02020202....",
+            "..020101010102..",
+            "0201020202020102",
+            "0201020202020102",
+            "..02010101010102",
+            "....020202020102",
+            "..020101010102..",
+            "....02020202....",
+        });
+    }
+
+    TEST_CASE("Tiberian Sun KIA6PT.FNT: WWFont v4 whose header size is larger than the file") {
+        const auto data = game_file("tiberian_sun", "KIA6PT.FNT");
+        CHECK(data.size() == 7430);
+        CHECK((data[0] | data[1] << 8) == 9798);
+        CHECK(detected(data) == "ww_v4");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 255);
+        CHECK(font.get_metrics().pixel_height == 9);
+        CHECK(font.get_metrics().ascent == 9);
+
+        check_cell(font, U'K', {
+            "..........",
+            "..........",
+            "..........",
+            "01......01",
+            "01....01..",
+            "010101....",
+            "01....01..",
+            "01......01",
+            "01......01",
+        });
+    }
+
+    TEST_CASE("Red Alert 2 GAME.FNT: WW BitFont (Unicode), 34,193 code points sharing 29,655 glyphs") {
+        const auto data = game_file("red_alert_2", "GAME.FNT");
+        CHECK(detected(data) == "ww_bitfont_unicode");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "WW BitFont (Unicode)");
+        CHECK(font.get_charset() == charset::unicode);
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 31);
+        CHECK(font.get_last_char() == 65510);
+        CHECK(font.glyph_count() == 29655);
+        CHECK(font.get_codes().size() == 34193);
+        CHECK(font.get_metrics().pixel_height == 17);
+
+        check_cell(font, U'R', {
+            "......",
+            "......",
+            "......",
+            "......",
+            "11111.",
+            "11..11",
+            "11..11",
+            "11..11",
+            "11111.",
+            "11.111",
+            "11..11",
+            "11..11",
+            "11..11",
+            "......",
+            "......",
+            "......",
+            "......",
+        });
+        check_cell(font, U'Ж', { // Cyrillic Zhe
+            "........",
+            "........",
+            "........",
+            "11.1.11.",
+            "11.1.11.",
+            "11.1.11.",
+            ".11111..",
+            ".11111..",
+            "11.1.11.",
+            "11.1.11.",
+            "11.1.11.",
+            "11.1.11.",
+            "........",
+            "........",
+            "........",
+            "........",
+            "........",
+        });
+        check_cell(font, U'中', { // CJK "middle"
+            "..............",
+            "......11......",
+            "......1.......",
+            "......1.......",
+            "1.....1.....1.",
+            "11111111111111",
+            "1.....1.....1.",
+            "1.....1.....1.",
+            "1.....1.....1.",
+            "1.....1.....1.",
+            "1111111111111.",
+            "1.....1.....1.",
+            "......1.......",
+            "......1.......",
+            "......1.......",
+            "......1.......",
+            "..............",
+        });
+    }
+
+    TEST_CASE("Red Alert 2 MAP.FNT: WW BitFont (RA2), 1-bit glyphs for 0x1F-0xFF, one pixel apart") {
+        const auto data = game_file("red_alert_2", "MAP.FNT");
+        CHECK(detected(data) == "ww_bitfont");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "WW BitFont (RA2)");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x1F);
+        CHECK(font.get_last_char() == 0xFF);
+        CHECK(font.glyph_count() == 225);
+        CHECK(font.get_metrics().pixel_height == 14);
+        CHECK(font.get_metrics().ascent == 11);
+        CHECK(font.get_spacing(U'g').c_space == 1);
+
+        check_cell(font, U'g', {
+            ".......",
+            ".......",
+            ".......",
+            ".......",
+            ".111111",
+            "11...11",
+            "11...11",
+            "11...11",
+            "11...11",
+            "11..111",
+            ".111.11",
+            ".....11",
+            "1....11",
+            ".11111.",
+        });
+    }
+
+    TEST_CASE("Red Alert 2 ED438FAD.FNT (named by its MIX id): WW BitFont (RA2) from 0x20") {
+        const auto data = game_file("red_alert_2", "ED438FAD.FNT");
+        CHECK(detected(data) == "ww_bitfont");
+
+        const auto font = load(data);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0xFF);
+        CHECK(font.glyph_count() == 224);
+        CHECK(font.get_metrics().pixel_height == 9);
+        CHECK(font.get_metrics().ascent == 7);
+
+        check_cell(font, U'A', {
+            "..11..",
+            "..11..",
+            ".1..1.",
+            ".1..1.",
+            ".1111.",
+            "1....1",
+            "1....1",
+            "......",
+            "......",
         });
     }
 }
