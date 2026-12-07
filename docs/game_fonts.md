@@ -96,6 +96,8 @@ Codes keep the bytes the game used. Fonts are `charset::latin1` ("bytes as they 
 exceptions:
 - **Jazz Jackrabbit:** `charset::cp437`. The table's accented letters sit at their code
   page 437 codes.
+- **Space Quest V (DYN SQ5):** `charset::cp437`. Sierra's fonts draw code page 437 above 0x7F
+  (the French release's 0x82 is é, 0x9B ¢, 0x9E ₧).
 - **BitFonts with codes above 0xFF:** `charset::unicode`.
 
 ## Where onyx_font differs from the editor

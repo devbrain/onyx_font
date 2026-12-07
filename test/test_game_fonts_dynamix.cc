@@ -261,6 +261,7 @@ TEST_SUITE("game fonts: Dynamix") {
             CHECK(detected(data) == "dyn_sq5");
             const auto font = decoder("dyn_sq5").load(data);
             CHECK(font.get_name() == "DYN SQ5");
+            CHECK(font.get_charset() == charset::cp437);
             CHECK(font.get_first_char() == 0);
             CHECK(font.get_last_char() == 127);
             CHECK(font.get_metrics().pixel_height == 11);

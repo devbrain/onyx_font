@@ -415,6 +415,8 @@ namespace onyx_font::internal::game {
         }
         font_desc desc;
         desc.name = in.format();
+        // Sierra's DOS fonts draw code page 437 above 0x7F
+        desc.encoding = charset::cp437;
         // The line height is the cell's; taller glyphs make it taller
         desc.cell_height = std::max(0, layout.line_height);
         return make_font(desc, 0, std::move(glyphs));
