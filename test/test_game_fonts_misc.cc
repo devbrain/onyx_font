@@ -68,7 +68,7 @@ TEST_SUITE("game fonts: single games and tools") {
         CHECK_FALSE(decoder("kort").sniff(std::vector<std::uint8_t>(data.begin(), data.end() - 1)));
     }
 
-    TEST_CASE("ESI: glyphs from 0x21 in slots shifted round the data, XORed; the space and baseline") {
+    TEST_CASE("ESI: glyphs from 0x21 in slots shifted round the data, XORed; the space; the baseline from the ink") {
         std::vector<symbol> syms;
         for (std::size_t i = 0; i < 0x50; ++i) {
             syms.push_back(make_symbol(width_of({4, 10, 7, 16}, i), 11, 0, 1, static_cast<unsigned>(i)));
@@ -82,7 +82,8 @@ TEST_SUITE("game fonts: single games and tools") {
             CHECK(font.get_first_char() == 0x20);
             CHECK(font.get_last_char() == 0x20 + 0x50);
             CHECK(font.get_metrics().pixel_height == 11);
-            CHECK(font.get_metrics().ascent == 9);
+            // Byte 0x0A (9 here) is no baseline: every glyph's ink ends on row 11
+            CHECK(font.get_metrics().ascent == 11);
             CHECK(font.get_spacing(U' ').b_space == 5);
             check_glyphs(font, 0x21, syms, 11);
         }

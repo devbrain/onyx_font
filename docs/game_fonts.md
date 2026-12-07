@@ -82,7 +82,7 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
   cell is the font's height, and ink below it makes it taller. Rows a glyph stores below its ink
   do not.
 - **Baseline.** `font_metrics::ascent` is the baseline the file stores, where it has one: Dynamix
-  v4, v5 and v6, ESI. If the file has none, or stores 0, the baseline comes from the ink:
+  v4, v5 and v6. If the file has none, or stores 0, the baseline comes from the ink:
   - The digits and the lowercase letters without descenders (`0-9 a b c d e h i k l m n o r s t
     u v w x z`) vote for the row their ink ends on. If at least five have ink and two-thirds of
     those end on one row, that row is the baseline. Other glyphs can outvote the letters: Sherlock
@@ -92,7 +92,9 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
     codes with copies of one dot, which would outvote the letters).
 
   JazzFntC's header holds the line height (how far Jazz Jackrabbit moves down a line, often less
-  than the tallest glyph), not a baseline, so its baseline comes from the ink too.
+  than the tallest glyph), not a baseline, so its baseline comes from the ink too. So does ESI's:
+  the byte the editor read as the baseline holds 10 in Empire's GOTHIC1.ESI, inside letters that
+  end on row 16.
 - **Gap.** BitFonts and MythFont set one pixel between characters (a MythFont space then
   advances 5, as Sherlock Holmes draws it) and D2K reads the gap from its header, all as
   `glyph_spacing::c_space`.
@@ -124,6 +126,7 @@ exceptions:
   without ink do not vote (in the editor they voted for row 0), and equal glyphs vote once (in
   the editor each copy voted).
 - MythFont sets one pixel between characters, as Sherlock Holmes draws them; the editor set none.
+- ESI's byte 0x0A is not read as the baseline, which the editor took it for (see Baseline).
 - Some files are refused because the editor could not load them either: it threw an exception
   outside its "not this format" errors. Examples:
   - JazzFnt with more glyphs than its table;

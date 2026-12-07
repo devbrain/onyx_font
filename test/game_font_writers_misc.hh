@@ -59,7 +59,7 @@ namespace onyx_font::test::game {
     /// FontFileEsi.SaveFont, with a slot shift (the editor writes 1): symbols for codes from 0x21,
     /// each `height` rows; rows rounded up to 8; the space's width in slot 0x5E
     inline std::vector<std::uint8_t> write_esi(const std::vector<symbol>& symbols, int height, int row_bytes,
-                                               int shift, int baseline, int space_width) {
+                                               int shift, int byte_0a, int space_width) {
         const std::size_t n = symbols.size();
         const int rows = (height + 7) / 8 * 8;
         const auto glyph_bytes = static_cast<std::size_t>(row_bytes * rows);
@@ -69,7 +69,7 @@ namespace onyx_font::test::game {
         out[0x05] = static_cast<std::uint8_t>(height);
         put_u16(out, 6, static_cast<unsigned>(row_bytes));
         put_u16(out, 8, static_cast<unsigned>(glyph_bytes));
-        out[0x0A] = static_cast<std::uint8_t>(baseline);
+        out[0x0A] = static_cast<std::uint8_t>(byte_0a);
         out[0x0D + 0x5E] = static_cast<std::uint8_t>(space_width);
         std::vector<std::uint8_t> data(glyph_bytes * n, 0);
         for (std::size_t i = 0; i < n; ++i) {

@@ -54,10 +54,13 @@ namespace onyx_font::internal::game {
         // ESI Font: Empire: Wargame of the Century; 1 bit, the glyph data XORed with a key
         //
         //   u8 | u8 glyphs | i8 shift | u8 | u8 | u8 height | u16 row bytes | u16 glyph bytes
-        //   | u8 baseline | u8 | u8 | u8 widths[0x5F] | u8 | glyph data
+        //   | u8 | u8 | u8 | u8 widths[0x5F] | u8 | glyph data
         //
         // The glyph for code 0x21 + i is in slot shift - 1 + i: its data that many glyphs in (round
         // the data), its width widths[slot % 0x5F]. The space is slot 0x5E's width, if set.
+        // Byte 0x0A is no baseline, though the editor read it as one: Empire's GOTHIC1.ESI stores 10
+        // there, inside its letters, which end on row 16 (and 3, 19 - 16, in byte 0x0B). The
+        // baseline comes from the ink.
         // =====================================================================
         constexpr std::string_view esi_name = "ESI Font";
         constexpr std::size_t esi_data = 0x6D;
@@ -72,7 +75,6 @@ namespace onyx_font::internal::game {
             int height = 0;
             std::size_t row_bytes = 0;
             std::size_t glyph_bytes = 0;
-            int baseline = 0;
         };
 
         esi_layout read_esi(const reader& in) {
@@ -83,7 +85,6 @@ namespace onyx_font::internal::game {
             layout.height = in.u8(5);
             layout.row_bytes = in.u16(6);
             layout.glyph_bytes = in.u16(8);
-            layout.baseline = in.u8(0x0A);
             in.require(layout.count > 0, "the font has no glyphs");
             in.require(0x20 + layout.count <= 0xFF, "the glyphs run past code 255");
             in.require(layout.height > 0 && layout.row_bytes > 0 && layout.glyph_bytes > 0, "the glyphs are",
@@ -336,9 +337,6 @@ namespace onyx_font::internal::game {
         font_desc desc;
         desc.name = in.format();
         desc.cell_height = layout.height;
-        if (layout.baseline != 0) {
-            desc.baseline = layout.baseline;
-        }
         return make_font(desc, 0x20, std::move(glyphs));
     }
 
