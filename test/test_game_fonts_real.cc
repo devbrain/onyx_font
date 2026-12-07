@@ -8,8 +8,8 @@
 // ScummVM's SCI engine reads them; Tiberian Sun: from the format's header layout; Red Alert 2:
 // from the header layouts, "fonT" in the field order of YRpp's BitFont; Eye of the Beholder: the
 // way ScummVM's Kyra engine reads them; Sherlock Holmes: the way ScummVM's Sherlock engine reads
-// them; Empire: the way Westwood Font Editor reads them), and the glyphs checked here were
-// checked by eye.
+// them; Empire and King Arthur's Knights of the Round Table: the way Westwood Font Editor reads
+// them), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -1205,6 +1205,49 @@ TEST_SUITE("game fonts: real files") {
             ".111111.",
             "......1.",
             "111111..",
+        });
+    }
+
+    TEST_CASE("King Arthur's Knights of the Round Table KORT.FNT: KORTFont, each glyph rising from the cell's bottom") {
+        const auto data = game_file("knights_of_the_round_table", "KORT.FNT");
+        CHECK(detected(data) == "kort");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "KORTFont");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 11);
+        CHECK(font.get_metrics().ascent == 9);
+        CHECK(font.get_spacing(U' ').b_space == 3);
+
+        // Wider than 8: two bytes a row
+        check_cell(font, U'M', {
+            "...........",
+            "...........",
+            "111.....11.",
+            ".1.1...11..",
+            ".1.1..1.1..",
+            ".1..1.1.1..",
+            ".1..11..1..",
+            ".1...1..1..",
+            "111....111.",
+            "...........",
+            "...........",
+        });
+        check_cell(font, U'g', {
+            "......",
+            "......",
+            "......",
+            "......",
+            ".1111.",
+            "1..1..",
+            ".11...",
+            "1.....",
+            ".111..",
+            "1...1.",
+            ".111..",
         });
     }
 }
