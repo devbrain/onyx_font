@@ -3,8 +3,8 @@
 //
 // Game fonts as the games shipped them. Every glyph of these fonts matches a decoder written
 // separately (Lands of Lore: from the format's header layout; Jazz Jackrabbit: the way OpenJazz
-// reads the files; Dune 2000: the way Westwood Font Editor reads them), and the glyphs checked
-// here were checked by eye.
+// reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor: the
+// way ScummVM's Dynamix engine reads them), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -444,6 +444,96 @@ TEST_SUITE("game fonts: real files") {
             "..01010101..",
             "............",
             "............",
+        });
+    }
+
+    TEST_CASE("Betrayal at Krondor GAME.FNT: DYN v4, RLE-packed 1-bit glyphs of their own widths from 0x20; the header's baseline") {
+        const auto data = game_file("betrayal_at_krondor", "GAME.FNT");
+        CHECK(detected(data) == "dyn_v4");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "DYN v4");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7E);
+        CHECK(font.glyph_count() == 95);
+        CHECK(font.get_metrics().pixel_height == 10);
+        CHECK(font.get_metrics().ascent == 8);
+        CHECK(font.get_spacing(U' ').b_space == 4);
+
+        check_cell(font, U'K', {
+            ".....",
+            "1..1.",
+            "1.1..",
+            "11...",
+            "1....",
+            "11...",
+            "1.1..",
+            "1..1.",
+            ".....",
+            ".....",
+        });
+        check_cell(font, U'g', {
+            ".....",
+            ".....",
+            ".....",
+            ".11..",
+            "1..1.",
+            "1..1.",
+            "1..1.",
+            ".111.",
+            "...1.",
+            "111..",
+        });
+    }
+
+    TEST_CASE("Betrayal at Krondor PUZZLE.FNT: DYN v4 with 251 codes from 0") {
+        const auto data = game_file("betrayal_at_krondor", "PUZZLE.FNT");
+        CHECK(detected(data) == "dyn_v4");
+
+        const auto font = load(data);
+        CHECK(font.get_first_char() == 0);
+        CHECK(font.get_last_char() == 250);
+        CHECK(font.glyph_count() == 251);
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 7);
+
+        check_cell(font, U'A', {
+            "......",
+            "......",
+            ".111..",
+            "1...1.",
+            "11111.",
+            "1...1.",
+            "1...1.",
+            "......",
+        });
+    }
+
+    TEST_CASE("Betrayal at Krondor SPELL.FNT: DYN v5, 8-bit spell icons on the cell's bottom row") {
+        const auto data = game_file("betrayal_at_krondor", "SPELL.FNT");
+        CHECK(detected(data) == "dyn_v5");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "DYN v5");
+        CHECK(font.get_bits_per_pixel() == 8);
+        CHECK(font.get_transparent() == 0);
+        CHECK(font.get_first_char() == 0);
+        CHECK(font.get_last_char() == 95);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 9);
+        CHECK(font.get_metrics().ascent == 9);
+
+        check_cell(font, U'$', {
+            "....................",
+            "........6C6C23......",
+            "........6C6E23......",
+            "....6C6C6E6E6C6C23..",
+            "....6C6E6E6E6E6E23..",
+            "....23236C6E0623....",
+            "........6C6E23......",
+            "........6C6E23......",
+            "........060606......",
         });
     }
 }
