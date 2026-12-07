@@ -3,9 +3,9 @@
 //
 // Game fonts as the games shipped them. Every glyph of these fonts matches a decoder written
 // separately (Lands of Lore: from the format's header layout; Jazz Jackrabbit: the way OpenJazz
-// reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor: the
-// way ScummVM's Dynamix engine reads them; Space Quest V: the way ScummVM's SCI engine reads
-// them), and the glyphs checked here were checked by eye.
+// reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor and
+// Rise of the Dragon: the way ScummVM's Dynamix engine reads them; Space Quest V: the way
+// ScummVM's SCI engine reads them), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -615,6 +615,108 @@ TEST_SUITE("game fonts: real files") {
         });
         check_cell(font, 0xA9, { // an unused code: the filler
             "1.", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..", "..",
+        });
+    }
+
+    TEST_CASE("Rise of the Dragon 8X8.FNT: DYN v3, 8 x 8 glyphs from 0x20, icons past 0x7F") {
+        const auto data = game_file("rise_of_the_dragon", "8X8.FNT");
+        CHECK(detected(data) == "dyn_v3");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "DYN v3");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x88);
+        CHECK(font.glyph_count() == 105);
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 7);
+
+        check_cell(font, U'g', {
+            "........",
+            "........",
+            ".111.11.",
+            "11..11..",
+            "11..11..",
+            ".11111..",
+            "....11..",
+            "11111...",
+        });
+        check_cell(font, 0x87, {
+            "..111...",
+            ".1...1..",
+            "1.....1.",
+            "1..1..1.",
+            "1.....1.",
+            ".1...1..",
+            "..111...",
+            "........",
+        });
+    }
+
+    TEST_CASE("Rise of the Dragon 7X8.FNT: DYN v4, LZW-packed; rows of the 9-pixel glyphs take two bytes") {
+        const auto data = game_file("rise_of_the_dragon", "7X8.FNT");
+        CHECK(detected(data) == "dyn_v4");
+
+        const auto font = load(data);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 7);
+        CHECK(font.get_spacing(U' ').b_space == 9);
+
+        check_cell(font, U'M', {
+            "1...1.",
+            "11.11.",
+            "1.1.1.",
+            "1...1.",
+            "1...1.",
+            "1...1.",
+            "1...1.",
+            "......",
+        });
+        check_cell(font, U'g', {
+            "......",
+            "......",
+            ".1111.",
+            "1...1.",
+            "1...1.",
+            ".1111.",
+            "....1.",
+            "1111..",
+        });
+        check_cell(font, U'_', {
+            ".........",
+            ".........",
+            ".........",
+            ".........",
+            ".........",
+            ".........",
+            ".........",
+            "11111111.",
+        });
+    }
+
+    TEST_CASE("Rise of the Dragon DRAGON.FNT: DYN v4, LZW-packed; the header's baseline (5) above the descenders") {
+        const auto data = game_file("rise_of_the_dragon", "DRAGON.FNT");
+        CHECK(detected(data) == "dyn_v4");
+
+        const auto font = load(data);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x83);
+        CHECK(font.glyph_count() == 100);
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 5);
+
+        check_cell(font, U'g', {
+            ".....",
+            ".111.",
+            "1..1.",
+            ".111.",
+            "...1.",
+            "111..",
+            ".....",
+            ".....",
         });
     }
 }
