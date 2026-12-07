@@ -13,6 +13,7 @@
 #include "game_font_writers.hh"
 
 #include <algorithm>
+#include <string_view>
 #include <utility>
 
 using namespace onyx_font;
@@ -336,6 +337,26 @@ TEST_SUITE("game fonts: Westwood") {
         }
         const auto font = decoder("ww_v3").load(write_ww_v3v4(syms, 12, 4, false));
         CHECK(font.get_metrics().ascent == 9);
+    }
+
+    TEST_CASE("the baseline is where the digits' and lowercase letters' ink ends, when they agree") {
+        // 0x00-0x7F: the reference glyphs (0-9 and the lowercase letters without descenders) end
+        // on row 8; the other 98, far more, on row 10. 8-bit glyphs, so no two are equal.
+        const std::u32string_view reference = U"0123456789abcdehiklmnorstuvwxz";
+        const auto font_with = [&](auto reference_bottom) {
+            std::vector<symbol> syms;
+            for (char32_t c = 0; c < 0x80; ++c) {
+                const int bottom = reference.find(c) != std::u32string_view::npos ? reference_bottom(c) : 10;
+                syms.push_back(make_symbol(4, bottom - 2, 2, 255, static_cast<unsigned>(c)));
+            }
+            return decoder("ww_v4").load(write_ww_v3v4(syms, 12, 4, true));
+        };
+        CHECK(font_with([](char32_t) { return 8; }).get_metrics().ascent == 8);
+
+        // Two-thirds must agree: 20 of 30 do
+        CHECK(font_with([](char32_t c) { return c >= U'a' ? 8 : 12; }).get_metrics().ascent == 8);
+        // Under two-thirds: every glyph votes
+        CHECK(font_with([](char32_t c) { return c >= U'a' && c < U'o' ? 8 : 12; }).get_metrics().ascent == 10);
     }
 
     TEST_CASE("multi-bit game glyphs draw every non-transparent index as ink") {

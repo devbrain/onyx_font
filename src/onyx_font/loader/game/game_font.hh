@@ -8,7 +8,7 @@
 // between characters. The loaders read their files into game_glyph lists; make_font turns
 // those into a bitmap_font: each glyph drawn from the cell top (its offset becomes rows of
 // transparency), the gap the glyph's C-space, the baseline the font's own or, for formats
-// that store none, the row where most glyphs' ink ends.
+// that store none, guessed from the ink (guess_baseline).
 //
 
 #pragma once
@@ -160,4 +160,16 @@ namespace onyx_font::internal::game {
      */
     [[nodiscard]] std::optional<int> most_common_ink_bottom(std::span<const game_glyph> glyphs,
                                                             std::uint8_t transparent);
+
+    /**
+     * @brief The baseline of a font that stores none, counted from the cell top: the row where the
+     *        ink of its digits and its lowercase letters without descenders ends, if at least five
+     *        of them have ink and two-thirds of those end on one row; otherwise
+     *        most_common_ink_bottom() over every glyph.
+     * @param reference The indices in @p glyphs of the glyphs drawing those codes
+     * @return nullopt if no glyph has ink
+     */
+    [[nodiscard]] std::optional<int> guess_baseline(std::span<const game_glyph> glyphs,
+                                                    std::span<const std::size_t> reference,
+                                                    std::uint8_t transparent);
 }

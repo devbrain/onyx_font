@@ -82,11 +82,17 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
   cell is the font's height, and ink below it makes it taller. Rows a glyph stores below its ink
   do not.
 - **Baseline.** `font_metrics::ascent` is the baseline the file stores, where it has one: Dynamix
-  v4, v5 and v6, ESI. If the file has none, or stores 0, the baseline is the row where most
-  glyphs' ink ends; glyphs without ink do not vote, and equal glyphs vote once (Space Quest V
-  fills its unused codes with copies of one dot, which would outvote the letters). JazzFntC's
-  header holds the line height (how far Jazz Jackrabbit moves down a line, often less than the
-  tallest glyph), not a baseline, so its baseline comes from the ink too.
+  v4, v5 and v6, ESI. If the file has none, or stores 0, the baseline comes from the ink:
+  - The digits and the lowercase letters without descenders (`0-9 a b c d e h i k l m n o r s t
+    u v w x z`) vote for the row their ink ends on. If at least five have ink and two-thirds of
+    those end on one row, that row is the baseline. Other glyphs can outvote the letters: Sherlock
+    Holmes's capitals dip a row below the line, and Red Alert 2's ideographs fill the cell.
+  - Otherwise every glyph votes, and the baseline is the row where most glyphs' ink ends.
+  - Glyphs without ink do not vote, and equal glyphs vote once (Space Quest V fills its unused
+    codes with copies of one dot, which would outvote the letters).
+
+  JazzFntC's header holds the line height (how far Jazz Jackrabbit moves down a line, often less
+  than the tallest glyph), not a baseline, so its baseline comes from the ink too.
 - **Gap.** BitFonts set one pixel between characters and D2K reads the gap from its header,
   both as `glyph_spacing::c_space`.
 
@@ -113,8 +119,9 @@ exceptions:
   unsigned, and onyx_font reads them unsigned.
 - Packed data that ends early, an RLE run of no bytes, and an LZW code past the entry being
   made are refused. The editor filled zeros or read garbage.
-- In the baseline heuristic, glyphs without ink do not vote (in the editor they voted for row 0),
-  and equal glyphs vote once (in the editor each copy voted).
+- In the baseline heuristic, the digits and lowercase letters decide when they agree; glyphs
+  without ink do not vote (in the editor they voted for row 0), and equal glyphs vote once (in
+  the editor each copy voted).
 - Some files are refused because the editor could not load them either: it threw an exception
   outside its "not this format" errors. Examples:
   - JazzFnt with more glyphs than its table;
