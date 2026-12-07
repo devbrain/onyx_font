@@ -83,7 +83,8 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
   do not.
 - **Baseline.** `font_metrics::ascent` is the baseline the file stores, where it has one: Dynamix
   v4, v5 and v6, ESI. If the file has none, or stores 0, the baseline is the row where most
-  glyphs' ink ends; glyphs without ink do not vote. JazzFntC's header holds the line height (how
+  glyphs' ink ends; glyphs without ink do not vote, and equal glyphs vote once (Space Quest V
+  fills its unused codes with copies of one dot, which would outvote the letters). JazzFntC's header holds the line height (how
   far Jazz Jackrabbit moves down a line, often less than the tallest glyph), not a baseline, so
   its baseline comes from the ink too.
 - **Gap.** BitFonts set one pixel between characters and D2K reads the gap from its header,
@@ -106,7 +107,8 @@ exceptions:
   unsigned, and onyx_font reads them unsigned.
 - Packed data that ends early, an RLE run of no bytes, and an LZW code past the entry being
   made are refused. The editor filled zeros or read garbage.
-- In the baseline heuristic, glyphs without ink do not vote; in the editor they voted for row 0.
+- In the baseline heuristic, glyphs without ink do not vote (in the editor they voted for row 0),
+  and equal glyphs vote once (in the editor each copy voted).
 - Some files are refused because the editor could not load them either: it threw an exception
   outside its "not this format" errors. Examples:
   - JazzFnt with more glyphs than its table;

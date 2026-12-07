@@ -8,6 +8,8 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <set>
+#include <tuple>
 
 #include <failsafe/enforce.hh>
 
@@ -79,8 +81,18 @@ namespace onyx_font::internal::game {
     }
 
     std::optional<int> most_common_ink_bottom(std::span<const game_glyph> glyphs, std::uint8_t transparent) {
-        std::map<int, int> votes; // ink bottom -> glyphs ending there
+        // Equal glyphs vote once: fonts fill their unused codes with copies of one glyph (Space
+        // Quest V's dot), and the copies would outvote the letters
+        const auto by_image = [](const game_glyph* a, const game_glyph* b) {
+            return std::tie(a->width, a->height, a->y_offset, a->pixels)
+                   < std::tie(b->width, b->height, b->y_offset, b->pixels);
+        };
+        std::set<const game_glyph*, decltype(by_image)> voted(by_image);
+        std::map<int, int> votes; // ink bottom -> distinct glyphs ending there
         for (const auto& g : glyphs) {
+            if (!voted.insert(&g).second) {
+                continue;
+            }
             if (const auto bottom = g.ink_bottom(transparent)) {
                 ++votes[*bottom];
             }

@@ -302,6 +302,18 @@ TEST_SUITE("game fonts: Westwood") {
         CHECK(font.get_metrics().pixel_height == 12);
     }
 
+    TEST_CASE("equal glyphs vote once for the baseline: copies of one filler do not outvote the letters") {
+        std::vector<symbol> syms;
+        for (int i = 0; i < 5; ++i) {
+            syms.push_back(make_symbol(4, 7, 2, 15, static_cast<unsigned>(i))); // ink ends on row 9
+        }
+        for (int i = 0; i < 8; ++i) {
+            syms.push_back(make_symbol(2, 1, 0, 15, 7)); // the same filler, ink on row 0
+        }
+        const auto font = decoder("ww_v3").load(write_ww_v3v4(syms, 12, 4, false));
+        CHECK(font.get_metrics().ascent == 9);
+    }
+
     TEST_CASE("multi-bit game glyphs draw every non-transparent index as ink") {
         auto syms = symbols(4, 15, {3}, 4);
         syms[1].pixels = {0, 7, 0, 15, 0, 1, 0, 0, 0, 2, 2, 2};

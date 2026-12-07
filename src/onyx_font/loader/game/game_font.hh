@@ -154,7 +154,8 @@ namespace onyx_font::internal::game {
 
     /**
      * @brief The row where most glyphs' ink ends, counted from the cell top (WWFontEditor's
-     *        CalculateLineHeight); glyphs without ink do not vote; ties go to the lower row.
+     *        CalculateLineHeight); glyphs without ink do not vote, equal glyphs vote once, and
+     *        ties go to the lower row.
      * @return nullopt if no glyph has ink
      */
     [[nodiscard]] std::optional<int> most_common_ink_bottom(std::span<const game_glyph> glyphs,
