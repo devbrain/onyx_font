@@ -14,8 +14,8 @@
 // its v6 the way the editor reads them and, for 1 bit, the way the game's drawing code does;
 // Wargame Construction Set: the way the editor reads it, the BIOS's 8 x 8 font layout the game
 // hands it to; Transylvania: the way the editor reads it, its 96 glyphs the way ScummVM's
-// Comprehend engine and the game's own code read them), and the glyphs checked here were checked
-// by eye.
+// Comprehend engine and the game's own code read them; Kings of the Beach: the way the editor
+// reads it, and the game's drawing code too), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -1682,6 +1682,52 @@ TEST_SUITE("game fonts: real files") {
             "11111111",
             "11111111",
             "11111111",
+        });
+    }
+
+    // Kings of the Beach ships no font file: its font is 637 bytes of the EGA program VBEGA, at
+    // 0x2BC83 of the load image once EXEPACK unpacks it (DS:0B53; the CGA program VBCGA holds the
+    // same bytes). The game draws a string's bytes through it from code 0: 0 ends the string, 1
+    // starts a line 6 rows down, and every other code advances x by its width
+    TEST_CASE("Kings of the Beach VBEGA: KotBFont, 91 glyphs of 6 rows from code 0; only space to Z drawn") {
+        const auto data = game_file("kings_of_the_beach", "VBEGA_2BC83.FNT");
+        CHECK(detected(data) == "kotb");
+        const auto font = load(data);
+        CHECK(font.get_name() == "KotBFont");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0);
+        CHECK(font.get_last_char() == 0x5A);
+        CHECK(font.glyph_count() == 91);
+        CHECK(font.get_metrics().pixel_height == 6);
+        CHECK(font.get_metrics().ascent == 5);
+        CHECK(font.get_glyph(0x01).width() == 0); // the line break
+        CHECK(font.get_glyph(U' ').width() == 4);
+        CHECK(font.get_glyph(U'I').width() == 4);
+
+        check_cell(font, U'M', {
+            "1...1.",
+            "11.11.",
+            "1.1.1.",
+            "1...1.",
+            "1...1.",
+            "......",
+        });
+        check_cell(font, U'Q', {
+            ".11..",
+            "1..1.",
+            "1..1.",
+            "1..1.",
+            ".11..",
+            "...1.",
+        });
+        // A solid block, 5 of its 6 columns inside the glyph's width
+        check_cell(font, U'@', {
+            "11111",
+            "11111",
+            "11111",
+            "11111",
+            "11111",
+            ".....",
         });
     }
 }
