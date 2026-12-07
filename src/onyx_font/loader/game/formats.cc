@@ -24,6 +24,8 @@ namespace onyx_font::internal::game {
     std::span<const game_format> game_formats() noexcept {
         // WWFontEditor's AutoDetectTypes order: certain signatures, then a size in the header, then
         // checks on sizes alone. Formats random data can pass stay out of detection (auto_detect).
+        // Nox's short header, which the editor does not read, has only sizes to check: it comes last
+        // of the detected formats.
         static const std::array formats{
             game_format{"jazz_c", "JazzFntC", jazz_c, true, sniff_jazz_c, load_jazz_c},
             game_format{"dyn_v3", "DYN v3", fnt, true, sniff_dyn_v3, load_dyn_v3},
@@ -51,6 +53,8 @@ namespace onyx_font::internal::game {
             game_format{"mythos", "MythFont", vgs, true, sniff_mythos, load_mythos},
             game_format{"kotb", "KotBFont", fnt, true, sniff_kotb, load_kotb},
             game_format{"tran", "TranFont", gda, true, sniff_tran, load_tran},
+            game_format{"ww_bitfont_nox_short", "WW BitFont (NoX, short header)", fnt, true,
+                        sniff_ww_bitfont_nox_short, load_ww_bitfont_nox_short},
             game_format{"ww_v1", "WWFont v1", fnt, false, sniff_ww_v1, load_ww_v1},
         };
         return formats;

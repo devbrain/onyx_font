@@ -318,6 +318,60 @@ namespace onyx_font::test::game {
         return out;
     }
 
+    /// A range of a Nox font's codes, shown by the glyphs from `glyph` on
+    struct nox_range {
+        std::uint32_t glyph = 0;
+        unsigned first = 0;
+        unsigned last = 0;
+    };
+
+    /// A Nox font as opennox-lib's Font.Encode writes it: the "tNoF" header and its ranges, or the
+    /// short header's 76 bytes with the ranges in its 8 slots; then each glyph: its width and
+    /// `height` rows of the stride the widest glyph needs
+    inline std::vector<std::uint8_t> write_nox(const std::vector<nox_range>& ranges, const std::vector<symbol>& glyphs,
+                                               int height, bool short_header) {
+        int data_width = 0;
+        for (const auto& g : glyphs) {
+            data_width = std::max(data_width, g.width);
+        }
+        const auto stride = static_cast<std::size_t>((data_width + 7) / 8);
+        const std::size_t entry = stride * static_cast<std::size_t>(height) + 1;
+        std::size_t at = 0;
+        std::vector<std::uint8_t> out;
+        if (short_header) {
+            REQUIRE(ranges.size() <= 8);
+            out.assign(76, 0);
+            put_u16(out, 0x00, static_cast<unsigned>(data_width));
+            put_u16(out, 0x02, static_cast<unsigned>(stride));
+            put_u16(out, 0x04, static_cast<unsigned>(height));
+            put_u16(out, 0x06, static_cast<unsigned>(ranges.size()));
+            put_u32(out, 0x48, static_cast<std::uint32_t>(entry));
+            at = 0x08;
+        } else {
+            out.assign(0x1C + ranges.size() * 8, 0);
+            put_tag(out, 0, "tNoF");
+            put_u32(out, 0x04, 1);
+            put_u32(out, 0x08, static_cast<std::uint32_t>(data_width));
+            put_u32(out, 0x0C, static_cast<std::uint32_t>(stride));
+            put_u32(out, 0x10, static_cast<std::uint32_t>(height));
+            put_u32(out, 0x14, static_cast<std::uint32_t>(ranges.size()));
+            put_u32(out, 0x18, static_cast<std::uint32_t>(entry));
+            at = 0x1C;
+        }
+        for (const auto& r : ranges) {
+            put_u32(out, at, r.glyph);
+            put_u16(out, at + 4, r.first);
+            put_u16(out, at + 6, r.last);
+            at += 8;
+        }
+        for (const auto& g : glyphs) {
+            out.push_back(static_cast<std::uint8_t>(g.width));
+            const auto rows = bit_rows(g, height, stride);
+            out.insert(out.end(), rows.begin(), rows.end());
+        }
+        return out;
+    }
+
     /// FontFileWsBfUni.SaveFont: symbols by code point (absent: none), equal ones stored once
     inline std::vector<std::uint8_t> write_bitfont_unicode(const std::vector<std::optional<symbol>>& by_code_point,
                                                            int font_height, std::uint32_t space_width = 0x14) {

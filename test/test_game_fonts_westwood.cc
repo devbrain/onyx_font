@@ -1,7 +1,8 @@
 //
 // Created by igor on 06/12/2026.
 //
-// Westwood Studios and Dune 2000 fonts, read from files laid out as Westwood Font Editor writes them.
+// Westwood Studios and Dune 2000 fonts, read from files laid out as Westwood Font Editor writes them
+// (Nox's with ranges of codes as opennox-lib writes them).
 //
 
 #include <doctest/doctest.h>
@@ -220,6 +221,117 @@ TEST_SUITE("game fonts: Westwood") {
         CHECK_FALSE(decoder("ww_bitfont").sniff(data));
         CHECK_FALSE(decoder("ww_bitfont_nox").sniff(data));
         CHECK(detected(data) == "none");
+    }
+
+    TEST_CASE("WW BitFont (NoX): codes in ranges, each from its first glyph; none between them, the first range's in two") {
+        // 11 glyphs, as many as the ranges have codes:
+        //   'A'-'C' from glyph 4; '0'-'3' from glyph 0; 'C'-'D' from glyph 2 ('C' is the first range's,
+        //   'D' shares '3''s glyph); U+0401-U+0402 from glyph 7. Glyphs 9 and 10 show no code.
+        const auto syms = symbols(11, 1, {5, 3, 8, 11, 6, 2}, 10);
+        const std::vector<nox_range> ranges{{4, 'A', 'C'}, {0, '0', '3'}, {2, 'C', 'D'}, {7, 0x401, 0x402}};
+        const auto data = write_nox(ranges, syms, 10, false);
+        CHECK(detected(data) == "ww_bitfont_nox");
+        const auto font = decoder("ww_bitfont_nox").load(data);
+        CHECK(font.get_name() == "WW BitFont (NoX)");
+        CHECK(font.get_charset() == charset::unicode);
+        CHECK(font.get_first_char() == U'0');
+        CHECK(font.get_last_char() == 0x402);
+        CHECK(font.get_codes().size() == 10);
+        CHECK(font.glyph_count() == 9); // 0-8: glyphs shown by a code, once each
+        CHECK(font.get_metrics().pixel_height == 10);
+        CHECK(font.get_spacing(U'A').c_space == 1);
+        for (char32_t c = U'0'; c <= U'3'; ++c) {
+            check_glyph(font, c, syms[c - U'0'], 10);
+        }
+        for (char32_t c = U'A'; c <= U'C'; ++c) {
+            check_glyph(font, c, syms[4 + (c - U'A')], 10);
+        }
+        check_glyph(font, U'D', syms[3], 10);
+        check_glyph(font, 0x401, syms[7], 10);
+        check_glyph(font, 0x402, syms[8], 10);
+        CHECK_FALSE(font.has_glyph(U'4'));
+        CHECK_FALSE(font.has_glyph(U'@'));
+        CHECK_FALSE(font.has_glyph(U'E'));
+
+        // One range from glyph 0, as in Nox's own fonts: glyph i shows code first + i
+        const auto one = decoder("ww_bitfont_nox").load(write_nox({{0, 0x20, 0x2A}}, syms, 10, false));
+        CHECK(one.get_charset() == charset::latin1);
+        CHECK(one.get_first_char() == 0x20);
+        CHECK(one.get_last_char() == 0x2A);
+        CHECK(one.glyph_count() == 11);
+        for (char32_t c = 0x20; c <= 0x2A; ++c) {
+            check_glyph(one, c, syms[c - 0x20], 10);
+        }
+    }
+
+    TEST_CASE("WW BitFont (NoX) refuses no ranges, a range ending before it starts, and glyphs past the file's") {
+        const auto syms = symbols(4, 1, {5, 3}, 7);
+        const auto good = write_nox({{0, 'a', 'b'}, {2, 'x', 'y'}}, syms, 7, false);
+        CHECK(decoder("ww_bitfont_nox").sniff(good));
+
+        auto none = write_nox({}, {}, 7, false);
+        CHECK_FALSE(decoder("ww_bitfont_nox").sniff(none));
+
+        auto backwards = good;
+        backwards[0x1C + 4] = 'c'; // 'c'-'b'
+        CHECK_FALSE(decoder("ww_bitfont_nox").sniff(backwards));
+
+        auto past = good;
+        past[0x1C + 8] = 3; // 'x'-'y' from glyph 3: glyph 4 is not in the file's 4
+        CHECK_FALSE(decoder("ww_bitfont_nox").sniff(past));
+
+        auto ranges = good;
+        ranges[0x14] = 0xFF; // 255 ranges
+        CHECK_FALSE(decoder("ww_bitfont_nox").sniff(ranges));
+
+        auto cut = good;
+        cut.pop_back();
+        CHECK_FALSE(decoder("ww_bitfont_nox").sniff(cut));
+        CHECK_THROWS((void)decoder("ww_bitfont_nox").load(cut));
+    }
+
+    TEST_CASE("WW BitFont (NoX, short header): 76 bytes, 8 range slots; detected only holding its glyphs and nothing else") {
+        const auto digits = symbols(10, 1, {5, 3}, 6);
+        const auto data = write_nox({{0, '0', '9'}}, digits, 6, true);
+        CHECK(data.size() == 76 + 10 * (1 + 6));
+        CHECK(detected(data) == "ww_bitfont_nox_short");
+        const auto font = decoder("ww_bitfont_nox_short").load(data);
+        CHECK(font.get_name() == "WW BitFont (NoX, short header)");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == U'0');
+        CHECK(font.get_last_char() == U'9');
+        CHECK(font.glyph_count() == 10);
+        CHECK(font.get_metrics().pixel_height == 6);
+        CHECK(font.get_spacing(U'5').c_space == 1);
+        for (char32_t c = U'0'; c <= U'9'; ++c) {
+            check_glyph(font, c, digits[c - U'0'], 6);
+        }
+
+        // Ranges as in the "tNoF" header, up to 8
+        const auto two = decoder("ww_bitfont_nox_short").load(write_nox({{5, 'a', 'e'}, {0, '0', '4'}}, digits, 6, true));
+        CHECK(two.get_codes().size() == 10);
+        check_glyph(two, U'a', digits[5], 6);
+        check_glyph(two, U'4', digits[4], 6);
+        CHECK_FALSE(two.has_glyph(U'5'));
+        std::vector<nox_range> eight(8, {0, '0', '0'});
+        CHECK(decoder("ww_bitfont_nox_short").sniff(write_nox(eight, symbols(8, 1, {4}, 6), 6, true)));
+
+        auto longer = data;
+        longer.push_back(0);
+        CHECK_FALSE(decoder("ww_bitfont_nox_short").sniff(longer));
+        auto shorter = data;
+        shorter.pop_back();
+        CHECK_FALSE(decoder("ww_bitfont_nox_short").sniff(shorter));
+        auto nine = data;
+        nine[6] = 9;
+        CHECK_FALSE(decoder("ww_bitfont_nox_short").sniff(nine));
+        auto zero = data;
+        zero[6] = 0;
+        CHECK_FALSE(decoder("ww_bitfont_nox_short").sniff(zero));
+        auto entry = data;
+        entry[0x48] = 8; // 1-byte rows, 6 of them, take 7 with the width
+        CHECK_FALSE(decoder("ww_bitfont_nox_short").sniff(entry));
+        CHECK_FALSE(decoder("ww_bitfont_nox").sniff(data));
     }
 
     TEST_CASE("WW Unicode BitFont: a glyph for each code point the table maps, equal glyphs stored once") {

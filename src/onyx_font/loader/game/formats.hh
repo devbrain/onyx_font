@@ -40,6 +40,8 @@ namespace onyx_font::internal::game {
     bitmap_font load_ww_bitfont(std::span<const std::uint8_t> data);
     bool sniff_ww_bitfont_nox(std::span<const std::uint8_t> data) noexcept;
     bitmap_font load_ww_bitfont_nox(std::span<const std::uint8_t> data);
+    bool sniff_ww_bitfont_nox_short(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_ww_bitfont_nox_short(std::span<const std::uint8_t> data);
     bool sniff_ww_bitfont_unicode(std::span<const std::uint8_t> data) noexcept;
     bitmap_font load_ww_bitfont_unicode(std::span<const std::uint8_t> data);
     bool sniff_d2k(std::span<const std::uint8_t> data) noexcept;

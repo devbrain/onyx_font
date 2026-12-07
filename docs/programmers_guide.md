@@ -447,7 +447,7 @@ auto font = font_factory::load_raw(data, opts);
 
 ### Loading Game Fonts
 
-The bitmap fonts of 26 DOS and Windows games load through the font registry, detected from the data
+27 bitmap font formats of DOS and Windows games load through the font registry, detected from the data
 or by decoder name. See [Game Fonts](game_fonts.md) for the formats.
 
 ```cpp

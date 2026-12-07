@@ -1,8 +1,10 @@
 # Game Fonts
 
-onyx_font reads the bitmap fonts of 26 DOS and Windows games and tools. The loaders are ported
+onyx_font reads 27 bitmap font formats of DOS and Windows games and tools. The loaders are ported
 from Nyerguds' [Westwood Font Editor](http://nyerguds.arsaneus-design.com/project_stuff/2016/WWFontEditor/)
-1.15 (C#, WTFPL). Each format is a `bitmap_font_decoder` in the `font_registry`.
+1.15 (C#, WTFPL). Nox's fonts are read as Nox reads them, after OpenNox's decoder
+([opennox-lib](https://github.com/noxworld-dev/opennox-lib), MIT), including the short header the
+editor does not read. Each format is a `bitmap_font_decoder` in the `font_registry`.
 
 ```cpp
 #include <onyx_font/font_registry.hh>
@@ -54,10 +56,12 @@ formats (Windows, GEM, BGI). The **Bits** column gives bits per pixel.
 | `mythos` | MythFont | .vgs | 8 | The Lost Files of Sherlock Holmes, Bodyworks Voyager |
 | `kotb` | KotBFont | .fnt | 1 | Kings of the Beach |
 | `tran` | TranFont | .gda | 1 | Transylvania I and II |
+| `ww_bitfont_nox_short` | WW BitFont (NoX, short header) | .fnt | 1 | Nox (number.fnt) |
 | `ww_v1` | WWFont v1 | .fnt | 1 | Wargame Construction Set, DragonStrike, A Nightmare on Elm Street |
 
 `ww_v1` is a 1,024-byte file with nothing else to check, so detection skips it and it loads by
-name only.
+name only. Nox's short header has no signature: it is detected last, and only when the file holds
+exactly its glyphs.
 
 Packings: Dynamix v4/v5 use Dynamix RLE or LZW; JazzFntC uses Jazz RLE; EmoFnt uses PPP RLE;
 MythFont uses flag RLE or collapsed transparency. A packed stream must unpack to exactly the size
@@ -69,10 +73,13 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
   reads an index and `pixel()` tells whether it is not the transparent one. Index 0 is
   transparent, except in JazzFnt (0xFE) and MythFont (0xFF). `font_source` draws every
   non-transparent index as ink.
-- **Codes.** Most formats cover a range of codes. Three map their codes instead
+- **Codes.** Most formats cover a range of codes. Some map their codes instead
   (`bitmap_font::get_codes()`):
   - WW BitFont (Unicode) maps code points to shared glyphs;
-  - JazzFnt and JazzFntC map a table of letters, digits and signs.
+  - JazzFnt and JazzFntC map a table of letters, digits and signs;
+  - Nox's fonts give their codes in ranges, each shown by the glyphs from one it names. Ranges
+    that leave gaps between codes or share glyphs make a map, and a code in two ranges shows the
+    first range's glyph. Nox's own fonts have one range from the first glyph.
 - **Spaces.** Formats that store no space glyph get a blank one, the way the editor makes it
   (D2K, ESI, DotWriter, JazzFnt, JazzFntC, EmoFnt, MythFont).
 
@@ -134,6 +141,10 @@ exceptions:
 - MythFont and CentFont set one pixel between characters, as Sherlock Holmes and Centurion draw
   them; the editor set none (for CentFont it padded only its preview).
 - ESI's byte 0x0A is not read as the baseline, which the editor took it for (see Baseline).
+- WW BitFont (NoX)'s u32 at 0x14 is the number of ranges of codes, and each range names the glyph
+  of its first code, as Nox reads them. The editor read the field as bits per pixel and one range
+  from the first glyph. For Nox's own fonts, one range from glyph 0, both read the same glyphs.
+- Nox's short header (its number.fnt) is read; the editor does not read it.
 - TranFont has 96 glyphs, codes 0x20-0x7F, as ScummVM's Comprehend engine reads it. The editor
   read on to the end of the file: 31 more glyphs of padding (Transylvania's: blank but one stray
   dash at 0x80).

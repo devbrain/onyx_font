@@ -2,7 +2,8 @@
 // Created by igor on 06/12/2026.
 //
 // Westwood Studios fonts, and Intelligent Games' Dune 2000 font (ported from Nyerguds'
-// Westwood Font Editor 1.15, WTFPL: FontFileWsV1-V4, FontFileWsBf, FontFileWsBfUni, FontFileD2K).
+// Westwood Font Editor 1.15, WTFPL: FontFileWsV1-V4, FontFileWsBf, FontFileWsBfUni, FontFileD2K;
+// Nox's fonts read as Nox reads them, after opennox-lib's noxfont decoder, MIT).
 //
 
 #include "loader/game/formats.hh"
@@ -10,6 +11,8 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
+#include <vector>
 
 namespace onyx_font::internal::game {
     namespace {
@@ -154,11 +157,13 @@ namespace onyx_font::internal::game {
         }
 
         // =====================================================================
-        // WW BitFont: 1-bit glyphs of one height for a range of codes, each with its width
-        // (Red Alert 2's editor fonts: "FoNt"; Nox: "tNoF")
+        // WW BitFont: 1-bit glyphs of one height, each with its width. Red Alert 2's editor fonts
+        // ("FoNt") cover a range of codes; Nox's ("tNoF", and the short header of its number.fnt)
+        // give their codes in ranges (WW BitFont (NoX) below).
         // =====================================================================
         constexpr std::string_view ww_bitfont_name = "WW BitFont (RA2)";
         constexpr std::string_view ww_bitfont_nox_name = "WW BitFont (NoX)";
+        constexpr std::string_view ww_bitfont_nox_short_name = "WW BitFont (NoX, short header)";
 
         struct bitfont_layout {
             std::size_t stride = 0;
@@ -178,36 +183,27 @@ namespace onyx_font::internal::game {
                        stride, "bytes by", data_height, "rows");
         }
 
-        bitfont_layout read_bitfont(const reader& in, bool nox) {
-            in.require(in.size() >= 0x30, "the file is too short for the header");
-            in.require(in.has_tag(0, nox ? "tNoF" : "FoNt"), "no", nox ? "tNoF" : "FoNt", "signature");
+        constexpr std::size_t bitfont_glyphs = 0x30;
+
+        bitfont_layout read_bitfont(const reader& in) {
+            in.require(in.size() >= bitfont_glyphs, "the file is too short for the header");
+            in.require(in.has_tag(0, "FoNt"), "no FoNt signature");
             bitfont_layout layout;
-            std::size_t first_offset = 0;
-            if (nox) {
-                layout.stride = in.u32(0x0C);
-                layout.data_height = static_cast<int>(std::min<std::uint32_t>(in.u32(0x10), 0x10000));
-                layout.height = layout.data_height;
-                layout.first = in.u16(0x20);
-                layout.last = in.u16(0x22);
-                first_offset = 0x24;
-            } else {
-                layout.stride = in.u32(0x08);
-                layout.data_height = static_cast<int>(std::min<std::uint32_t>(in.u32(0x0C), 0x10000));
-                layout.height = static_cast<int>(std::min<std::uint32_t>(in.u32(0x10), 0x10000));
-                const auto first = in.u32(0x28);
-                const auto last = in.u32(0x2C);
-                in.require(first <= 0xFFFF && last <= 0xFFFF, "codes", first, "to", last, "are beyond 16 bits");
-                layout.first = first;
-                layout.last = last;
-                first_offset = 0x30;
-            }
+            layout.stride = in.u32(0x08);
+            layout.data_height = static_cast<int>(std::min<std::uint32_t>(in.u32(0x0C), 0x10000));
+            layout.height = static_cast<int>(std::min<std::uint32_t>(in.u32(0x10), 0x10000));
+            const auto first = in.u32(0x28);
+            const auto last = in.u32(0x2C);
+            in.require(first <= 0xFFFF && last <= 0xFFFF, "codes", first, "to", last, "are beyond 16 bits");
+            layout.first = first;
+            layout.last = last;
             in.require(in.u32(0x14) == 1, "glyphs of", in.u32(0x14), "bits per pixel");
             layout.symbol_size = in.u32(0x18);
             check_symbol_size(in, layout.stride, static_cast<std::size_t>(layout.data_height), layout.symbol_size);
             in.require(layout.first <= layout.last, "the first code", static_cast<std::uint32_t>(layout.first),
                        "is after the last", static_cast<std::uint32_t>(layout.last));
             layout.symbols = layout.last - layout.first + 1;
-            in.require(first_offset + layout.symbols * layout.symbol_size <= in.size(), "the file is too short for",
+            in.require(bitfont_glyphs + layout.symbols * layout.symbol_size <= in.size(), "the file is too short for",
                        layout.symbols, "glyphs");
             return layout;
         }
@@ -226,14 +222,13 @@ namespace onyx_font::internal::game {
             return g;
         }
 
-        bitmap_font load_bitfont(std::span<const std::uint8_t> data, bool nox) {
-            const reader in(data, nox ? ww_bitfont_nox_name : ww_bitfont_name);
-            const auto layout = read_bitfont(in, nox);
-            const std::size_t first_offset = nox ? 0x24 : 0x30;
+        bitmap_font load_bitfont(std::span<const std::uint8_t> data) {
+            const reader in(data, ww_bitfont_name);
+            const auto layout = read_bitfont(in);
             std::vector<game_glyph> glyphs;
             glyphs.reserve(layout.symbols);
             for (std::size_t i = 0; i < layout.symbols; ++i) {
-                glyphs.push_back(read_bitfont_glyph(in, first_offset + i * layout.symbol_size, layout.stride,
+                glyphs.push_back(read_bitfont_glyph(in, bitfont_glyphs + i * layout.symbol_size, layout.stride,
                                                     layout.data_height, layout.height));
             }
             font_desc desc;
@@ -243,6 +238,142 @@ namespace onyx_font::internal::game {
             // 16-bit codes past a byte are the code points of Windows' wide characters
             desc.encoding = layout.last > 0xFF ? charset::unicode : charset::latin1;
             return make_font(desc, layout.first, std::move(glyphs));
+        }
+
+        // =====================================================================
+        // WW BitFont (NoX): Nox's fonts, read as Nox reads them (opennox-lib's noxfont decoder).
+        // The editor read the u32 at 0x14 as bits per pixel, and one range from glyph 0.
+        //
+        //   "tNoF" | u32 | u32 | u32 stride | u32 height | u32 ranges | u32 glyph size | ranges
+        //   | glyphs
+        //
+        // The short header (number.fnt; no signature) holds up to 8 ranges in fixed slots:
+        //
+        //   u16 | u16 stride | u16 height | u16 ranges | range slots [8] | u32 glyph size | glyphs
+        //
+        // A range: u32 the glyph of its first code | u16 first code | u16 last code. The file holds
+        // as many glyphs as its ranges have codes; a code in two ranges shows the first's glyph. A
+        // glyph: its width, then `height` rows of `stride` bytes.
+        // =====================================================================
+        constexpr std::size_t nox_range_size = 8;
+        constexpr std::size_t nox_ranges = 0x1C;
+        constexpr std::size_t nox_short_ranges = 0x08;
+        constexpr std::size_t nox_short_slots = 8;
+        constexpr std::size_t nox_short_glyphs = nox_short_ranges + nox_short_slots * nox_range_size + 4;
+
+        struct nox_range {
+            std::size_t glyph = 0; // the first code's
+            char32_t first = 0;
+            char32_t last = 0;
+        };
+
+        struct nox_layout {
+            std::size_t stride = 0;
+            int height = 0;
+            std::size_t symbol_size = 0;
+            std::size_t glyph_data = 0;
+            std::size_t glyphs = 0; // as many as the ranges have codes
+            std::vector<nox_range> ranges;
+        };
+
+        void read_nox_ranges(const reader& in, nox_layout& layout, std::size_t at, std::size_t count) {
+            in.require(count > 0, "no ranges of codes");
+            for (std::size_t i = 0; i < count; ++i) {
+                const std::size_t entry = at + i * nox_range_size;
+                nox_range r;
+                r.glyph = in.u32(entry);
+                r.first = in.u16(entry + 4);
+                r.last = in.u16(entry + 6);
+                in.require(r.first <= r.last, "range", i, "starts at code", static_cast<std::uint32_t>(r.first),
+                           "after its last,", static_cast<std::uint32_t>(r.last));
+                layout.glyphs += r.last - r.first + 1;
+                layout.ranges.push_back(r);
+            }
+            for (std::size_t i = 0; i < count; ++i) {
+                const auto& r = layout.ranges[i];
+                in.require(r.glyph <= layout.glyphs && r.last - r.first + 1 <= layout.glyphs - r.glyph, "range", i,
+                           "shows glyphs past the", layout.glyphs, "the file holds");
+            }
+            layout.glyph_data = at + count * nox_range_size;
+        }
+
+        void check_nox_glyphs(const reader& in, const nox_layout& layout) {
+            in.require(layout.glyph_data <= in.size()
+                           && layout.glyphs <= (in.size() - layout.glyph_data) / layout.symbol_size,
+                       "the file is too short for", layout.glyphs, "glyphs");
+        }
+
+        nox_layout read_nox(const reader& in) {
+            in.require(in.size() >= nox_ranges, "the file is too short for the header");
+            in.require(in.has_tag(0, "tNoF"), "no tNoF signature");
+            nox_layout layout;
+            layout.stride = in.u32(0x0C);
+            layout.height = static_cast<int>(std::min<std::uint32_t>(in.u32(0x10), 0x10000));
+            const std::size_t count = in.u32(0x14);
+            layout.symbol_size = in.u32(0x18);
+            check_symbol_size(in, layout.stride, static_cast<std::size_t>(layout.height), layout.symbol_size);
+            in.require(count <= (in.size() - nox_ranges) / nox_range_size, "the file is too short for", count,
+                       "ranges");
+            read_nox_ranges(in, layout, nox_ranges, count);
+            check_nox_glyphs(in, layout);
+            return layout;
+        }
+
+        nox_layout read_nox_short(const reader& in) {
+            in.require(in.size() >= nox_short_glyphs, "the file is too short for the header");
+            nox_layout layout;
+            layout.stride = in.u16(0x02);
+            layout.height = in.u16(0x04);
+            const std::size_t count = in.u16(0x06);
+            in.require(count <= nox_short_slots, count, "ranges do not fit the header's", nox_short_slots, "slots");
+            layout.symbol_size = in.u32(nox_short_glyphs - 4);
+            check_symbol_size(in, layout.stride, static_cast<std::size_t>(layout.height), layout.symbol_size);
+            read_nox_ranges(in, layout, nox_short_ranges, count);
+            layout.glyph_data = nox_short_glyphs;
+            check_nox_glyphs(in, layout);
+            // Without a signature, the file holds its glyphs and nothing else
+            const std::size_t size = layout.glyph_data + layout.glyphs * layout.symbol_size;
+            in.require(in.size() == size, "the file is", in.size(), "bytes, not the", size, "its glyphs take");
+            return layout;
+        }
+
+        bitmap_font load_nox(const reader& in, const nox_layout& layout) {
+            std::vector<game_glyph> glyphs;
+            std::vector<std::optional<std::uint32_t>> loaded(layout.glyphs); // a glyph's index in `glyphs`
+            std::vector<bool> shown(0x10000, false);
+            std::vector<code_glyph> codes;
+            for (const auto& r : layout.ranges) {
+                for (char32_t c = r.first; c <= r.last; ++c) {
+                    if (shown[c]) {
+                        continue; // an earlier range's
+                    }
+                    shown[c] = true;
+                    const std::size_t entry = r.glyph + (c - r.first);
+                    auto& index = loaded[entry];
+                    if (!index) {
+                        index = static_cast<std::uint32_t>(glyphs.size());
+                        glyphs.push_back(read_bitfont_glyph(in, layout.glyph_data + entry * layout.symbol_size,
+                                                            layout.stride, layout.height, layout.height));
+                    }
+                    codes.push_back({c, *index});
+                }
+            }
+            std::sort(codes.begin(), codes.end(), [](const code_glyph& a, const code_glyph& b) { return a.code < b.code; });
+            font_desc desc;
+            desc.name = in.format();
+            desc.cell_height = layout.height;
+            desc.gap = 1;
+            // Nox's codes are UTF-16
+            desc.encoding = codes.back().code > 0xFF ? charset::unicode : charset::latin1;
+            // Glyph i showing code first + i (Nox's own fonts: one range from glyph 0) is a range of codes
+            const char32_t first = codes.front().code;
+            const bool in_order = glyphs.size() == codes.size()
+                                  && std::all_of(codes.begin(), codes.end(),
+                                                 [first](const code_glyph& e) { return e.code - first == e.glyph; });
+            if (in_order) {
+                return make_font(desc, first, std::move(glyphs));
+            }
+            return make_font(desc, std::move(codes), std::move(glyphs));
         }
 
         // =====================================================================
@@ -401,21 +532,31 @@ namespace onyx_font::internal::game {
     }
 
     bool sniff_ww_bitfont(std::span<const std::uint8_t> data) noexcept {
-        return accepts(data, [](std::span<const std::uint8_t> d) { (void)read_bitfont(reader(d, ww_bitfont_name), false); });
+        return accepts(data, [](std::span<const std::uint8_t> d) { (void)read_bitfont(reader(d, ww_bitfont_name)); });
     }
 
     bitmap_font load_ww_bitfont(std::span<const std::uint8_t> data) {
-        return load_bitfont(data, false);
+        return load_bitfont(data);
     }
 
     bool sniff_ww_bitfont_nox(std::span<const std::uint8_t> data) noexcept {
-        return accepts(data, [](std::span<const std::uint8_t> d) {
-            (void)read_bitfont(reader(d, ww_bitfont_nox_name), true);
-        });
+        return accepts(data, [](std::span<const std::uint8_t> d) { (void)read_nox(reader(d, ww_bitfont_nox_name)); });
     }
 
     bitmap_font load_ww_bitfont_nox(std::span<const std::uint8_t> data) {
-        return load_bitfont(data, true);
+        const reader in(data, ww_bitfont_nox_name);
+        return load_nox(in, read_nox(in));
+    }
+
+    bool sniff_ww_bitfont_nox_short(std::span<const std::uint8_t> data) noexcept {
+        return accepts(data, [](std::span<const std::uint8_t> d) {
+            (void)read_nox_short(reader(d, ww_bitfont_nox_short_name));
+        });
+    }
+
+    bitmap_font load_ww_bitfont_nox_short(std::span<const std::uint8_t> data) {
+        const reader in(data, ww_bitfont_nox_short_name);
+        return load_nox(in, read_nox_short(in));
     }
 
     bool sniff_ww_bitfont_unicode(std::span<const std::uint8_t> data) noexcept {
