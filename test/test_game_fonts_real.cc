@@ -3,8 +3,8 @@
 //
 // Game fonts as the games shipped them. Every glyph of these fonts matches a decoder written
 // separately (Lands of Lore: from the format's header layout; Jazz Jackrabbit: the way OpenJazz
-// reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor and
-// Rise of the Dragon: the way ScummVM's Dynamix engine reads them; Space Quest V: the way
+// reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor,
+// Rise of the Dragon and Abrams Battle Tank: the way ScummVM's Dynamix engine reads them; Space Quest V: the way
 // ScummVM's SCI engine reads them; Tiberian Sun: from the format's header layout; Red Alert 2:
 // from the header layouts, "fonT" in the field order of YRpp's BitFont; Eye of the Beholder: the
 // way ScummVM's Kyra engine reads them; Sherlock Holmes: the way ScummVM's Sherlock engine reads
@@ -1143,6 +1143,68 @@ TEST_SUITE("game fonts: real files") {
             "..........",
             "..........",
             "..........",
+        });
+    }
+
+    TEST_CASE("Abrams Battle Tank 6X6.FNT: DYN v2, 6 x 6 glyphs from 0x20, one byte a row") {
+        const auto data = game_file("abrams_battle_tank", "6X6.FNT");
+        CHECK(detected(data) == "dyn_v2");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "DYN v2");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0x20);
+        CHECK(font.get_last_char() == 0x7F);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 6);
+        CHECK(font.get_metrics().ascent == 5);
+
+        check_cell(font, U'T', {
+            "11111.",
+            "..1...",
+            "..1...",
+            "..1...",
+            "..1...",
+            "......",
+        });
+        check_cell(font, U'g', {
+            "......",
+            "..11..",
+            ".1..1.",
+            "..111.",
+            "....1.",
+            ".111..",
+        });
+    }
+
+    TEST_CASE("Abrams Battle Tank 8X6.FNT: DYN v2, 8 x 8 cells, letters 6 high and descenders below") {
+        const auto data = game_file("abrams_battle_tank", "8X6.FNT");
+        CHECK(detected(data) == "dyn_v2");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 96);
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 6);
+
+        check_cell(font, U'k', {
+            "........",
+            "1.......",
+            "1.....1.",
+            "1.....1.",
+            "111111..",
+            "1.....1.",
+            "........",
+            "........",
+        });
+        check_cell(font, U'y', {
+            "........",
+            "........",
+            "1.....1.",
+            "1.....1.",
+            "1.....1.",
+            ".111111.",
+            "......1.",
+            "111111..",
         });
     }
 }
