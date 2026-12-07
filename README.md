@@ -9,7 +9,7 @@ A modern C++20 library for loading, manipulating, and rendering fonts from multi
 ## Features
 
 - **Multi-format support** - Load fonts from TTF, OTF, TTC, Windows FON/FNT, GEM, and Borland BGI files
-- **Game fonts** - 27 bitmap font formats of DOS and Windows games and tools (Westwood, Dynamix, Jazz Jackrabbit, ...), ported from Nyerguds' Westwood Font Editor, and Nox's as OpenNox reads them
+- **Game fonts** - 27 bitmap font formats of DOS and Windows games and tools (Westwood, Dynamix, Jazz Jackrabbit, ...), ported from Nyerguds' Westwood Font Editor, and Nox's as OpenNox reads them; tested on fonts from the games themselves
 - **Extensible architecture** - Add custom format decoders without modifying library source
 - **Automatic format detection** - Analyze font containers and enumerate embedded fonts
 - **High-quality rendering** - Antialiased text rasterization with subpixel positioning
@@ -18,7 +18,7 @@ A modern C++20 library for loading, manipulating, and rendering fonts from multi
 - **Character sets for 8-bit fonts** - Unicode text finds the right glyph in CP437 (the BIOS fonts, OEM fonts) and Windows-1252 fonts; Windows fonts take theirs from the file
 - **Text layout** - Measurement, alignment, and word wrapping
 - **Font conversion** - Convert vector and TrueType fonts to bitmap format
-- **Header-only dependencies** - All dependencies are fetched automatically via CMake
+- **Self-contained build** - CMake fetches every dependency; the Windows FON and TrueType loaders can be left out to drop libexe and FreeType
 
 ## Supported Formats
 
@@ -37,8 +37,9 @@ A modern C++20 library for loading, manipulating, and rendering fonts from multi
 
 ## Requirements
 
-- C++20 compatible compiler (GCC 10+, Clang 12+, MSVC 19.29+)
+- A C++20 compiler; CI builds with GCC 11 and 13, Clang 17 and 18, Apple Clang, MSVC and clang-cl
 - CMake 3.20 or higher
+- Network access when configuring: CMake fetches neutrino-cmake and the dependencies
 
 ## Installation
 
@@ -49,19 +50,19 @@ include(FetchContent)
 
 FetchContent_Declare(
     onyx_font
-    GIT_REPOSITORY https://github.com/user/onyx_font.git
-    GIT_TAG        v1.0.0
+    GIT_REPOSITORY https://github.com/devbrain/onyx_font.git
+    GIT_TAG        master
 )
 
 FetchContent_MakeAvailable(onyx_font)
 
-target_link_libraries(your_target PRIVATE onyx_font::onyx_font)
+target_link_libraries(your_target PRIVATE neutrino::onyx_font)
 ```
 
 ### Building from Source
 
 ```bash
-git clone https://github.com/user/onyx_font.git
+git clone https://github.com/devbrain/onyx_font.git
 cd onyx_font
 mkdir build && cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release
@@ -76,24 +77,25 @@ cmake --build .
 #include <onyx_font/text/text_rasterizer.hh>
 #include <onyx_font/text/raster_target.hh>
 
+#include <cmath>
+
 using namespace onyx_font;
 
 // Load a TrueType font
 std::vector<uint8_t> font_data = read_file("arial.ttf");
 ttf_font ttf = font_factory::load_ttf(font_data);
 
-// Create a font source at 24px
-font_source font = font_source::from_ttf(ttf, 24.0f);
+// A rasterizer drawing it 24 pixels high
+text_rasterizer rasterizer(font_source::from_ttf(ttf));
+rasterizer.set_size(24.0f);
 
 // Measure text
-text_rasterizer rasterizer(font);
 text_extents extents = rasterizer.measure_text("Hello, World!");
 
-// Render to a grayscale buffer
-std::vector<uint8_t> pixels(extents.width * extents.height, 0);
-owned_grayscale_target target(pixels.data(), extents.width, extents.height);
-
-rasterizer.rasterize_text("Hello, World!", target, 0, font.get_metrics().ascent);
+// Render to a grayscale buffer the text fits, its baseline the ascent down
+owned_grayscale_target target(static_cast<int>(std::ceil(extents.width)),
+                              static_cast<int>(std::ceil(extents.height)));
+rasterizer.rasterize_text("Hello, World!", target, 0, static_cast<int>(std::ceil(extents.ascent)));
 ```
 
 ### Analyzing Font Files
@@ -139,6 +141,27 @@ for (std::size_t i = 0; i < registry.bitmap_decoder_count(); ++i) {
     std::cout << registry.bitmap_decoder_at(i)->name() << "\n";
 }
 ```
+
+### Loading Game Fonts
+
+Game fonts load through the registry too, detected from the data or by decoder name:
+
+```cpp
+#include <onyx_font/font_registry.hh>
+
+auto& registry = onyx_font::font_registry::instance();
+
+// Detected from the data (Dune II's 6P.FNT, Nox's default.fnt, ...)
+if (const auto* decoder = registry.find_bitmap_decoder(file_data)) {
+    onyx_font::bitmap_font font = decoder->load(file_data, 0);
+}
+
+// By name: formats detection skips, such as WWFont v1's bare 1,024 bytes
+onyx_font::bitmap_font font = registry.find_bitmap_decoder("ww_v1")->load(file_data, 0);
+```
+
+See [Game Fonts](docs/game_fonts.md) for the formats, how their glyphs, metrics and character sets
+load, and where onyx_font differs from Westwood Font Editor.
 
 ### Adding Custom Format Support
 
@@ -193,51 +216,53 @@ Three decoder base classes are available:
 - `vector_font_decoder` - For stroke-based formats (Hershey, etc.)
 - `outline_font_decoder` - For outline formats (WOFF, Type1, etc.)
 
+A bitmap decoder whose `sniff()` random data could pass overrides `auto_detect()` to return
+false: detection then skips it, and it loads by name.
+
 ### GPU Text Rendering with Glyph Cache
 
 ```cpp
 #include <onyx_font/text/glyph_cache.hh>
 #include <onyx_font/text/text_renderer.hh>
 
-// Create glyph cache with texture atlas
-glyph_cache_config config;
-config.atlas_width = 512;
-config.atlas_height = 512;
-config.pre_cache_ascii = true;
-
-glyph_cache<my_gpu_atlas> cache(font, config);
+// A glyph cache drawing the font 24 pixels high into texture atlases. my_gpu_atlas satisfies
+// the atlas_surface concept (memory_atlas is the library's own, in memory).
+glyph_cache<my_gpu_atlas> cache(font_source::from_ttf(ttf), 24.0f,
+                                {.atlas_size = 512, .pre_cache_ascii = true});
 text_renderer<my_gpu_atlas> renderer(cache);
 
-// Render with custom blit callback
-auto blit = [&](int dst_x, int dst_y, int src_x, int src_y, int w, int h) {
-    draw_textured_quad(dst_x, dst_y, src_x, src_y, w, h, cache.atlas().texture());
+// Each glyph: its rectangle in an atlas, drawn at (x, y)
+auto blit = [](const my_gpu_atlas& atlas, glyph_rect src, float x, float y) {
+    draw_textured_quad(atlas.texture(), src.x, src.y, src.w, src.h, x, y);
 };
 
-renderer.draw("Hello, GPU!", 100, 100, blit);
+renderer.draw("Hello, GPU!", 100.0f, 100.0f, blit); // y is the top of the text
 ```
 
 ## CMake Options
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `ONYX_FONT_BUILD_TESTS` | ON* | Build unit tests |
-| `ONYX_FONT_BUILD_EXAMPLES` | ON* | Build example applications |
-| `ONYX_FONT_BUILD_DEMOS` | ON* | Build SDL/ImGui demos |
-| `ONYX_FONT_BUILD_DOCS` | OFF | Build Doxygen documentation |
-| `ONYX_FONT_BUILD_SHARED` | ON | Build shared library (OFF for static) |
+| `NEUTRINO_ONYX_FONT_BUILD_TESTS` | ON* | Build unit tests |
+| `NEUTRINO_ONYX_FONT_BUILD_EXAMPLES` | ON* | Build example applications |
+| `NEUTRINO_ONYX_FONT_BUILD_DEMOS` | ON* | Build the SDL demos with the examples (ImGui demo, text scroller; SDL2 or SDL3) |
+| `NEUTRINO_ONYX_FONT_BUILD_DOCS` | OFF | Build Doxygen documentation |
+| `NEUTRINO_ONYX_FONT_BUILD_SHARED` | `BUILD_SHARED_LIBS`, else OFF | Build a shared library (OFF: static) |
+| `NEUTRINO_ONYX_FONT_LOADER_FON` | ON | Windows/OS2 .FON, .FNT and LX font loader (pulls libexe) |
+| `NEUTRINO_ONYX_FONT_LOADER_TTF` | ON | TrueType/OpenType loader and FreeType-backed converter (pulls FreeType) |
 
-*Enabled by default when building as the main project, disabled when included via FetchContent.
+*ON when onyx_font is the top-level project, OFF when included via FetchContent.
 
 ## Documentation
 
 - **[Programmer's Guide](docs/programmers_guide.md)** - Comprehensive usage guide with examples
 - **[Game Fonts](docs/game_fonts.md)** - The game font formats, how they load, and where they differ from Westwood Font Editor
-- **API Reference** - Generated with Doxygen (build with `-DONYX_FONT_BUILD_DOCS=ON`)
+- **API Reference** - Generated with Doxygen (build with `-DNEUTRINO_ONYX_FONT_BUILD_DOCS=ON`)
 
 ### Building Documentation
 
 ```bash
-cmake .. -DONYX_FONT_BUILD_DOCS=ON
+cmake .. -DNEUTRINO_ONYX_FONT_BUILD_DOCS=ON
 cmake --build . --target docs
 ```
 
@@ -253,6 +278,7 @@ onyx_font/
 │   ├── font_registry.hh     # Decoder registry (extension API)
 │   ├── decoder.hh           # Decoder base classes
 │   ├── font_converter.hh    # Font conversion utilities
+│   ├── charset.hh           # Character sets of 8-bit fonts
 │   ├── text/                # Text rendering subsystem
 │   │   ├── font_source.hh   # Unified font abstraction
 │   │   ├── text_rasterizer.hh
@@ -260,34 +286,41 @@ onyx_font/
 │   │   ├── glyph_cache.hh   # Atlas-based caching
 │   │   └── ...
 │   └── utils/               # Utility classes
-├── src/                     # Implementation
-├── examples/                # Example applications
-├── unittest/                # Unit tests
+├── src/onyx_font/           # Implementation
+│   └── loader/game/         # The game font formats
+├── examples/                # Example application and SDL demos
+├── test/                    # Unit tests
+│   └── testdata/game/       # Fonts from the games themselves
 └── docs/                    # Documentation
 ```
 
 ## Examples
 
-The `examples/` directory contains sample applications:
+The `examples/` directory contains:
 
-- **font_info** - Analyze and list fonts in a container file
-- **render_text** - Basic text rendering to image
-- **sdl_demo** - Interactive SDL2 demo with text rendering
+- **text_rendering_demo** - Loads a TTF, bitmap or vector font and renders text through a glyph cache to a PGM image (`text_rendering_demo <font_file> [text]`)
+- **imgui_demo** - Interactive font demo with SDL, OpenGL 3 and ImGui
+- **text_scroller** - Demoscene-style horizontal text scroller with SDL
 
-Build examples with:
+The two demos need SDL2 or SDL3. Build the examples with:
 
 ```bash
-cmake .. -DONYX_FONT_BUILD_EXAMPLES=ON
+cmake .. -DNEUTRINO_ONYX_FONT_BUILD_EXAMPLES=ON -DNEUTRINO_ONYX_FONT_BUILD_DEMOS=ON
 cmake --build .
 ```
 
 ## Testing
 
 ```bash
-cmake .. -DONYX_FONT_BUILD_TESTS=ON
+cmake .. -DNEUTRINO_ONYX_FONT_BUILD_TESTS=ON
 cmake --build .
 ctest --output-on-failure
 ```
+
+Besides fonts written for the tests, the game font tests read fonts from the games themselves
+(`test/testdata/game`). Each of those was checked glyph by glyph against a decoder written
+separately: ScummVM's, OpenJazz's or OpenNox's reading of the format, or the game's own drawing
+code (`test/test_game_fonts_real.cc` names which, game by game).
 
 ## License
 
@@ -311,6 +344,8 @@ This library uses the following open-source components:
 - [datascript](https://github.com/devbrain/datascript) - Binary data structure parsing
 - [euler](https://github.com/devbrain/euler) - Line rasterization algorithms
 - [failsafe](https://github.com/devbrain/failsafe) - Error handling utilities
+
+The game font loaders are ported from Nyerguds' [Westwood Font Editor](http://nyerguds.arsaneus-design.com/project_stuff/2016/WWFontEditor/) (WTFPL); Nox's fonts are read after [opennox-lib](https://github.com/noxworld-dev/opennox-lib)'s decoder (MIT).
 
 ---
 
