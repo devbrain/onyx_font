@@ -6,8 +6,8 @@
 // reads the files; Dune 2000: the way Westwood Font Editor reads them; Betrayal at Krondor and
 // Rise of the Dragon: the way ScummVM's Dynamix engine reads them; Space Quest V: the way
 // ScummVM's SCI engine reads them; Tiberian Sun: from the format's header layout; Red Alert 2:
-// from the header layouts, "fonT" in the field order of YRpp's BitFont), and the glyphs checked
-// here were checked by eye.
+// from the header layouts, "fonT" in the field order of YRpp's BitFont; Eye of the Beholder: the
+// way ScummVM's Kyra engine reads them), and the glyphs checked here were checked by eye.
 //
 
 #include <doctest/doctest.h>
@@ -914,6 +914,78 @@ TEST_SUITE("game fonts: real files") {
             "1....1",
             "......",
             "......",
+        });
+    }
+
+    TEST_CASE("Eye of the Beholder FONT6.FNT: WWFont v2, 128 glyphs of 6 x 6, capitals only") {
+        const auto data = game_file("eye_of_the_beholder", "FONT6.FNT");
+        CHECK(detected(data) == "ww_v2");
+
+        const auto font = load(data);
+        CHECK(font.get_name() == "WWFont v2");
+        CHECK(font.get_bits_per_pixel() == 1);
+        CHECK(font.get_first_char() == 0);
+        CHECK(font.get_last_char() == 127);
+        CHECK(font.glyph_count() == 128);
+        CHECK(font.get_metrics().pixel_height == 6);
+        CHECK(font.get_metrics().ascent == 5);
+
+        check_cell(font, U'B', {
+            "1111..",
+            "1...1.",
+            "1111..",
+            "1...1.",
+            "1111..",
+            "......",
+        });
+        check_cell(font, U'g', { // a small capital
+            ".111..",
+            "1.....",
+            "1..11.",
+            "1...1.",
+            ".111..",
+            "......",
+        });
+    }
+
+    TEST_CASE("Eye of the Beholder FONT8.FNT: WWFont v2, 128 glyphs of 8 x 8, descenders inside the cell") {
+        const auto data = game_file("eye_of_the_beholder", "FONT8.FNT");
+        CHECK(detected(data) == "ww_v2");
+
+        const auto font = load(data);
+        CHECK(font.glyph_count() == 128);
+        CHECK(font.get_metrics().pixel_height == 8);
+        CHECK(font.get_metrics().ascent == 7);
+
+        check_cell(font, U'B', {
+            "111111..",
+            ".11..11.",
+            ".11..11.",
+            ".11111..",
+            ".11..11.",
+            ".11..11.",
+            "11111...",
+            "........",
+        });
+        check_cell(font, U'g', {
+            "........",
+            "........",
+            "..11111.",
+            ".11..11.",
+            "..11111.",
+            ".....1..",
+            "..111...",
+            "........",
+        });
+        check_cell(font, U',', {
+            "........",
+            "........",
+            "........",
+            "........",
+            "..11....",
+            "..11....",
+            ".11.....",
+            "........",
         });
     }
 }
