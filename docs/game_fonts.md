@@ -30,7 +30,7 @@ formats (Windows, GEM, BGI). The **Bits** column gives bits per pixel.
 | Decoder | Font name | Extensions | Bits | Games |
 |---------|-----------|------------|------|-------|
 | `jazz_c` | JazzFntC | .0fn | 8 | Jazz Jackrabbit (packed) |
-| `dyn_v3` | DYN v3 | .fnt | 1 | Die Hard, MechWarrior, A-10 Tank Killer, F-14 Tomcat, Ghostbusters II, ... |
+| `dyn_v3` | DYN v3 | .fnt | 1 | Die Hard, MechWarrior, A-10 Tank Killer, F-14 Tomcat, Ghostbusters II, Rise of the Dragon, ... |
 | `dyn_v4` | DYN v4 | .fnt | 1 | Red Baron, Rise of the Dragon, Heart of China, Willy Beamish, Betrayal at Krondor, The Incredible Machine, ... |
 | `dyn_v5` | DYN v5 | .fnt | 8 | Betrayal at Krondor, Front Page Sports Football |
 | `dyn_v6` | DYN v6 | .fon | 8 | Front Page Sports Football Pro |
@@ -84,9 +84,9 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
 - **Baseline.** `font_metrics::ascent` is the baseline the file stores, where it has one: Dynamix
   v4, v5 and v6, ESI. If the file has none, or stores 0, the baseline is the row where most
   glyphs' ink ends; glyphs without ink do not vote, and equal glyphs vote once (Space Quest V
-  fills its unused codes with copies of one dot, which would outvote the letters). JazzFntC's header holds the line height (how
-  far Jazz Jackrabbit moves down a line, often less than the tallest glyph), not a baseline, so
-  its baseline comes from the ink too.
+  fills its unused codes with copies of one dot, which would outvote the letters). JazzFntC's
+  header holds the line height (how far Jazz Jackrabbit moves down a line, often less than the
+  tallest glyph), not a baseline, so its baseline comes from the ink too.
 - **Gap.** BitFonts set one pixel between characters and D2K reads the gap from its header,
   both as `glyph_spacing::c_space`.
 
