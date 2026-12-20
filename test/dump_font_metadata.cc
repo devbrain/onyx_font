@@ -26,10 +26,10 @@ void print_subsection(const std::string& title) {
 }
 
 void dump_container_info(const std::string& name, const std::filesystem::path& path) {
-    print_separator(name + " (" + path.filename().string() + ")");
+    print_separator(name + " (" + test_data::utf8_text(path.filename()) + ")");
 
     if (!test_data::file_exists(path)) {
-        std::cout << "  FILE NOT FOUND: " << path << "\n";
+        std::cout << "  FILE NOT FOUND: " << std::quoted(test_data::utf8_text(path)) << "\n";
         return;
     }
 

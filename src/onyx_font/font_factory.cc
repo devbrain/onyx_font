@@ -68,14 +68,14 @@ namespace onyx_font {
         // Helper to read file into vector
         std::vector<uint8_t> read_file(const std::filesystem::path& path) {
             std::ifstream file(path, std::ios::binary | std::ios::ate);
-            THROW_IF(!file, std::runtime_error, "Cannot open file:", path.string());
+            THROW_IF(!file, std::runtime_error, "Cannot open file:", path);
 
             auto size = file.tellg();
             file.seekg(0, std::ios::beg);
 
             std::vector<uint8_t> data(static_cast<size_t>(size));
             THROW_IF(!file.read(reinterpret_cast<char*>(data.data()), size),
-                     std::runtime_error, "Failed to read file:", path.string());
+                     std::runtime_error, "Failed to read file:", path);
 
             return data;
         }

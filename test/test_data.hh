@@ -7,6 +7,7 @@
 #pragma once
 
 #include <filesystem>
+#include <string>
 #include <fstream>
 #include <vector>
 #include <cstdint>
@@ -19,6 +20,12 @@ namespace onyx_font::test {
     /// Provides unified access to test font files
     class test_data {
     public:
+        /// A path as UTF-8 text for messages (string() is the ANSI code page on Windows)
+        [[nodiscard]] static std::string utf8_text(const std::filesystem::path& path) {
+            const auto text = path.u8string();
+            return {text.begin(), text.end()};
+        }
+
         /// Get the base path to test data directory
         [[nodiscard]] static std::filesystem::path base_path() {
             // CMake will define TESTDATA_DIR, or we fall back to relative path
@@ -92,12 +99,12 @@ namespace onyx_font::test {
         [[nodiscard]] static std::vector<uint8_t> load_file(const std::filesystem::path& path) {
             std::ifstream file(path, std::ios::binary | std::ios::ate);
             if (!file) {
-                throw std::runtime_error("Failed to open file: " + path.string());
+                throw std::runtime_error("Failed to open file: " + utf8_text(path));
             }
 
             auto size = file.tellg();
             if (size <= 0) {
-                throw std::runtime_error("Empty or invalid file: " + path.string());
+                throw std::runtime_error("Empty or invalid file: " + utf8_text(path));
             }
 
             std::vector<uint8_t> data(static_cast<size_t>(size));
@@ -105,7 +112,7 @@ namespace onyx_font::test {
             file.read(reinterpret_cast<char*>(data.data()), size);
 
             if (!file) {
-                throw std::runtime_error("Failed to read file: " + path.string());
+                throw std::runtime_error("Failed to read file: " + utf8_text(path));
             }
 
             return data;
