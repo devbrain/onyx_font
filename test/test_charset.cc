@@ -10,6 +10,7 @@
 #include <onyx_font/text/raster_target.hh>
 #include "test_data.hh"
 
+#include <cstdint>
 #include <vector>
 
 using namespace onyx_font;
@@ -158,6 +159,58 @@ TEST_SUITE("charset") {
             CHECK(drawn(*font, U'A') == stored(*font, 'A'));
             CHECK(drawn(*font, U'\u00E9') != stored(*font, 0xE9));
         }
+    }
+
+    TEST_CASE("the BIOS fonts' block elements fill their parts of the cell") {
+        for (const bitmap_font* font : {&bios_font_8x8(), &bios_font_8x14(), &bios_font_8x16()}) {
+            CAPTURE(font->get_name());
+            const bitmap_view full = font->get_glyph(0xDB);
+            const bitmap_view lower = font->get_glyph(0xDC);
+            const bitmap_view left = font->get_glyph(0xDD);
+            const bitmap_view right = font->get_glyph(0xDE);
+            const bitmap_view upper = font->get_glyph(0xDF);
+            REQUIRE(full.width() == 8);
+            // the upper block's rows come first and the lower block's are the rest
+            CHECK(upper.pixel(0, 0));
+            CHECK(lower.pixel(0, static_cast<uint16_t>(full.height() - 1)));
+            for (uint16_t y = 0; y < full.height(); ++y) {
+                CAPTURE(y);
+                const bool top = upper.pixel(0, y);
+                if (y > 0 && !upper.pixel(0, static_cast<uint16_t>(y - 1))) {
+                    CHECK_FALSE(top);
+                }
+                for (uint16_t x = 0; x < 8; ++x) {
+                    CAPTURE(x);
+                    CHECK(full.pixel(x, y));
+                    CHECK(left.pixel(x, y) == (x < 4));
+                    CHECK(right.pixel(x, y) == (x >= 4));
+                    CHECK(upper.pixel(x, y) == top);
+                    CHECK(lower.pixel(x, y) == !top);
+                }
+            }
+        }
+    }
+
+    // The hashes are FNV-1a over the glyphs of the Ultimate Oldschool PC Font Pack's Bm437_IBM_BIOS,
+    // Bm437_IBM_EGA_8x14 and Bm437_IBM_VGA_8x16, a byte a row, the leftmost pixel the highest bit
+    TEST_CASE("the BIOS fonts have IBM's glyphs") {
+        const auto hash = [](const bitmap_font& font) {
+            std::uint32_t h = 2166136261u;
+            for (int code = 0; code < 256; ++code) {
+                const bitmap_view glyph = font.get_glyph(static_cast<uint8_t>(code));
+                for (uint16_t y = 0; y < glyph.height(); ++y) {
+                    std::uint8_t row = 0;
+                    for (uint16_t x = 0; x < glyph.width(); ++x) {
+                        row = static_cast<std::uint8_t>(row | (glyph.pixel(x, y) ? 0x80u >> x : 0u));
+                    }
+                    h = (h ^ row) * 16777619u;
+                }
+            }
+            return h;
+        };
+        CHECK(hash(bios_font_8x8()) == 0x77163076u);
+        CHECK(hash(bios_font_8x14()) == 0x739fd7f1u);
+        CHECK(hash(bios_font_8x16()) == 0xc87dbe4cu);
     }
 
     TEST_CASE("raw fonts are latin1 unless asked") {

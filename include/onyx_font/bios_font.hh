@@ -2,15 +2,16 @@
  * @file bios_font.hh
  * @brief Embedded IBM BIOS fonts (CP437).
  *
- * Provides built-in bitmap fonts matching the standard IBM video BIOS
- * ROM fonts, covering all 256 code points of Code Page 437:
+ * Provides built-in bitmap fonts with the glyphs of IBM's video ROM
+ * fonts, covering all 256 code points of Code Page 437:
  *
- * - **8x8** — CGA/EGA compatible, compact (2048 bytes)
- * - **8x14** — EGA text mode font (3584 bytes)
- * - **8x16** — VGA text mode font (4096 bytes)
+ * - **8x8** — the IBM PC BIOS font, which the EGA and VGA carry too (2048 bytes)
+ * - **8x14** — the EGA's text mode font, which the VGA carries too (3584 bytes)
+ * - **8x16** — the VGA's text mode font (4096 bytes)
  *
- * The font data is public domain — extracted from IBM hardware ROMs
- * and widely reproduced in open-source projects.
+ * The glyphs are IBM's, as VileR's Ultimate Oldschool PC Font Pack
+ * (https://int10h.org/oldschool-pc-fonts/) gives them in Bm437_IBM_BIOS,
+ * Bm437_IBM_EGA_8x14 and Bm437_IBM_VGA_8x16.
  *
  * @code{.cpp}
  * #include <onyx_font/bios_font.hh>
@@ -28,7 +29,7 @@
 namespace onyx_font {
 
     /**
-     * @brief Get the embedded CGA/EGA 8x8 bitmap font.
+     * @brief Get the embedded IBM PC BIOS 8x8 bitmap font.
      *
      * Compact font suitable for small displays and dense text.
      * 256 glyphs, 8 bytes per glyph, 2048 bytes total.
