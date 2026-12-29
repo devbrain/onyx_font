@@ -326,8 +326,8 @@ code (`test/test_game_fonts_real.cc` names which, game by game).
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-The built-in BIOS fonts (`bios_font_8x8()`, `bios_font_8x14()`, `bios_font_8x16()`) have IBM's
-glyphs, as VileR's [Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/)
+The built-in BIOS fonts (`bios_font_8x8()`, `bios_font_8x14()`, `bios_font_8x16()`, and their
+ROM tables, `bios_font_8x8_rows()` and the others) have IBM's glyphs, as VileR's [Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/)
 gives them in Bm437_IBM_BIOS, Bm437_IBM_EGA_8x14 and Bm437_IBM_VGA_8x16. The pack's readme says
 that "the raw bitmap typefaces are not copyrightable" (in the US) and that VileR does "not claim
 any rights to the original raster binary data charsets"; its own font files are CC BY-SA 4.0.

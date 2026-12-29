@@ -10,7 +10,9 @@
 #include <onyx_font/text/raster_target.hh>
 #include "test_data.hh"
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 using namespace onyx_font;
@@ -211,6 +213,37 @@ TEST_SUITE("charset") {
         CHECK(hash(bios_font_8x8()) == 0x77163076u);
         CHECK(hash(bios_font_8x14()) == 0x739fd7f1u);
         CHECK(hash(bios_font_8x16()) == 0xc87dbe4cu);
+    }
+
+    TEST_CASE("the BIOS fonts' ROM tables are their glyphs' rows, glyph by glyph in CP437 order") {
+        const struct {
+            const bitmap_font& font;
+            std::span<const std::uint8_t> rows;
+            int height;
+        } fonts[] = {{bios_font_8x8(), bios_font_8x8_rows(), 8}, {bios_font_8x14(), bios_font_8x14_rows(), 14},
+                     {bios_font_8x16(), bios_font_8x16_rows(), 16}};
+        for (const auto& f : fonts) {
+            CAPTURE(f.font.get_name());
+            REQUIRE(f.rows.size() == static_cast<std::size_t>(256 * f.height));
+            for (int code = 0; code < 256; ++code) {
+                const bitmap_view glyph = f.font.get_glyph(static_cast<uint8_t>(code));
+                REQUIRE(glyph.width() == 8);
+                REQUIRE(glyph.height() == f.height);
+                for (uint16_t y = 0; y < glyph.height(); ++y) {
+                    std::uint8_t row = 0;
+                    for (uint16_t x = 0; x < 8; ++x) {
+                        row = static_cast<std::uint8_t>(row | (glyph.pixel(x, y) ? 0x80u >> x : 0u));
+                    }
+                    CHECK(f.rows[static_cast<std::size_t>(code * f.height + y)] == row);
+                }
+            }
+        }
+        // IBM's VGA 'A', row by row
+        const std::uint8_t a[16] = {0x00, 0x00, 0x10, 0x38, 0x6C, 0xC6, 0xC6, 0xFE,
+                                    0xC6, 0xC6, 0xC6, 0xC6, 0x00, 0x00, 0x00, 0x00};
+        for (int y = 0; y < 16; ++y) {
+            CHECK(bios_font_8x16_rows()[static_cast<std::size_t>('A' * 16 + y)] == a[y]);
+        }
     }
 
     TEST_CASE("raw fonts are latin1 unless asked") {

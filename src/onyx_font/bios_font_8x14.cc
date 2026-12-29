@@ -273,10 +273,12 @@ namespace onyx_font {
         // clang-format on
     }
 
+    std::span<const std::uint8_t> bios_font_8x14_rows() {
+        return k_ega_8x14;
+    }
+
     const bitmap_font& bios_font_8x14() {
-        static const bitmap_font font = font_factory::load_raw(
-            std::span<const std::uint8_t>(k_ega_8x14.data(), k_ega_8x14.size()),
-            raw_font_options::ega_8x14());
+        static const bitmap_font font = font_factory::load_raw(bios_font_8x14_rows(), raw_font_options::ega_8x14());
         return font;
     }
 

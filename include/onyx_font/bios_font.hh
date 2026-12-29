@@ -20,11 +20,23 @@
  * const auto& medium = onyx_font::bios_font_8x14();
  * const auto& large = onyx_font::bios_font_8x16();
  * @endcode
+ *
+ * Each font's ROM table is there too, as the BIOS hands it to a program (int 10h, function
+ * 1130h): 256 glyphs in CP437 order, a byte a row with the leftmost pixel in bit 7, so row y of
+ * glyph c is byte c * rows + y.
+ *
+ * @code{.cpp}
+ * const std::span<const std::uint8_t> rom = onyx_font::bios_font_8x16_rows();
+ * const bool lit = (rom['A' * 16 + 5] & (0x80u >> 3)) != 0;  // pixel (3, 5) of 'A'
+ * @endcode
  */
 
 #pragma once
 
 #include <onyx_font/bitmap_font.hh>
+
+#include <cstdint>
+#include <span>
 
 namespace onyx_font {
 
@@ -39,6 +51,13 @@ namespace onyx_font {
     [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& bios_font_8x8();
 
     /**
+     * @brief The 8x8 font's ROM table: 256 glyphs of 8 rows, 2048 bytes.
+     *
+     * Row y of glyph c is byte c * 8 + y, its leftmost pixel in bit 7.
+     */
+    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> bios_font_8x8_rows();
+
+    /**
      * @brief Get the embedded EGA 8x14 bitmap font.
      *
      * Medium-height font from the EGA text mode.
@@ -49,6 +68,13 @@ namespace onyx_font {
     [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& bios_font_8x14();
 
     /**
+     * @brief The EGA 8x14 font's ROM table: 256 glyphs of 14 rows, 3584 bytes.
+     *
+     * Row y of glyph c is byte c * 14 + y, its leftmost pixel in bit 7.
+     */
+    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> bios_font_8x14_rows();
+
+    /**
      * @brief Get the embedded VGA 8x16 bitmap font.
      *
      * Standard VGA text mode font, the most commonly used size.
@@ -57,5 +83,12 @@ namespace onyx_font {
      * @return Const reference to the VGA 8x16 bitmap font
      */
     [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& bios_font_8x16();
+
+    /**
+     * @brief The VGA 8x16 font's ROM table: 256 glyphs of 16 rows, 4096 bytes.
+     *
+     * Row y of glyph c is byte c * 16 + y, its leftmost pixel in bit 7.
+     */
+    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> bios_font_8x16_rows();
 
 } // namespace onyx_font
