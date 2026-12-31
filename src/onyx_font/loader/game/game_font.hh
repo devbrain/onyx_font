@@ -7,8 +7,8 @@
 // height and offset from the top of the cell, and the font as a cell height plus a gap
 // between characters. The loaders read their files into game_glyph lists; make_font turns
 // those into a bitmap_font: each glyph drawn from the cell top (its offset becomes rows of
-// transparency), the gap the glyph's C-space, the baseline guessed from the ink
-// (guess_baseline).
+// transparency), the font's gap plus the glyph's own gap its C-space, the baseline guessed from
+// the ink (guess_baseline).
 //
 
 #pragma once
@@ -98,6 +98,7 @@ namespace onyx_font::internal::game {
         int width = 0;
         int height = 0;
         int y_offset = 0;
+        int gap = 0;                      ///< Pixels after it besides the font's gap; below 0 for ink past its advance
         std::vector<std::uint8_t> pixels; ///< width * height values, row by row
 
         /// An empty glyph of a width: nothing drawn, the pen moves by the width

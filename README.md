@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/devbrain/onyx_font/actions/workflows/ci.yml/badge.svg)](https://github.com/devbrain/onyx_font/actions/workflows/ci.yml)
 
-A modern C++20 library for loading, manipulating, and rendering fonts from multiple formats including Windows FON/FNT, TrueType, OpenType, Borland BGI files, and 27 bitmap font formats of DOS and Windows games.
+A modern C++20 library for loading, manipulating, and rendering fonts from multiple formats including Windows FON/FNT, TrueType, OpenType, Borland BGI files, 27 bitmap font formats of DOS and Windows games, and the fonts of XLIB, a DOS Mode X library.
 
 ---
 
@@ -10,6 +10,7 @@ A modern C++20 library for loading, manipulating, and rendering fonts from multi
 
 - **Multi-format support** - Load fonts from TTF, OTF, TTC, Windows FON/FNT, GEM, and Borland BGI files
 - **Game fonts** - 27 bitmap font formats of DOS and Windows games and tools (Westwood, Dynamix, Jazz Jackrabbit, ...), ported from Nyerguds' Westwood Font Editor, and Nox's as OpenNox reads them; tested on fonts from the games themselves
+- **Built-in fonts** - IBM's BIOS fonts (8x8, 8x14, 8x16) and XLIB's nine small hand-tuned faces, embedded
 - **Extensible architecture** - Add custom format decoders without modifying library source
 - **Automatic format detection** - Analyze font containers and enumerate embedded fonts
 - **High-quality rendering** - Antialiased text rasterization with subpixel positioning
@@ -34,6 +35,7 @@ A modern C++20 library for loading, manipulating, and rendering fonts from multi
 | Borland BGI | .chr | Borland Graphics Interface stroke font |
 | Raw BIOS | .bin | VGA/EGA font dumps (8x8, 8x14, 8x16) |
 | Game fonts | .fnt, .fon, .f4, .f16, .esi, .pr, .000, .0fn, .ppp, .vgs, .gda | 27 game formats: Westwood, Dynamix, Jazz Jackrabbit, ... (see [Game Fonts](docs/game_fonts.md)) |
+| XLIB | .fnt | XLIB's user fonts, fixed or proportional, up to 8 pixels wide |
 
 ## Requirements
 
@@ -331,6 +333,14 @@ ROM tables, `bios_font_8x8_rows()` and the others) have IBM's glyphs, as VileR's
 gives them in Bm437_IBM_BIOS, Bm437_IBM_EGA_8x14 and Bm437_IBM_VGA_8x16. The pack's readme says
 that "the raw bitmap typefaces are not copyrightable" (in the US) and that VileR does "not claim
 any rights to the original raster binary data charsets"; its own font files are CC BY-SA 4.0.
+
+The built-in XLIB fonts (`xlib_font_tiny4()` and the others, and their files) are the nine fonts of
+XLIB (its tenth .FNT file, 6X8B, is a copy of FIXED6X8), Themie Gouthas' Mode X library for DOS
+(with code by Matthew MacKenzie), in Tristan Tarrant's conversion for Borland and Turbo Pascal,
+unmodified. XLIB.DOC places the library "in the public domain" and asks that it stay there and that
+no "modified or incomplete versions of this library" be distributed; its title box reads "I
+informally reserve all rights to the code in XLIB", and contributors' rights to their code are
+reserved likewise.
 
 ## Contributing
 

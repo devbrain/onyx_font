@@ -58,6 +58,7 @@ namespace onyx_font::internal::game {
         g.width = new_width;
         g.height = new_height;
         g.y_offset = y_offset;
+        g.gap = gap;
         g.pixels.assign(static_cast<std::size_t>(new_width) * static_cast<std::size_t>(new_height), fill);
         const int w = std::min(width, new_width);
         for (int y = 0; y < std::min(height, new_height); ++y) {
@@ -218,8 +219,8 @@ namespace onyx_font::internal::game {
 
                 glyph_spacing spacing;
                 spacing.b_space = static_cast<std::uint16_t>(g.width);
-                if (desc.gap != 0) {
-                    spacing.c_space = to_i16(desc.gap, desc, "gap");
+                if (const int gap = desc.gap + g.gap; gap != 0) {
+                    spacing.c_space = to_i16(gap, desc, "gap");
                 }
                 out.spacing.push_back(spacing);
             }

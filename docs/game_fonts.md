@@ -4,7 +4,8 @@ onyx_font reads 27 bitmap font formats of DOS and Windows games and tools. The l
 from Nyerguds' [Westwood Font Editor](http://nyerguds.arsaneus-design.com/project_stuff/2016/WWFontEditor/)
 1.15 (C#, WTFPL). Nox's fonts are read as Nox reads them, after OpenNox's decoder
 ([opennox-lib](https://github.com/noxworld-dev/opennox-lib), MIT), including the short header the
-editor does not read. Each format is a `bitmap_font_decoder` in the `font_registry`.
+editor does not read. XLIB's fonts, of a DOS Mode X library the editor does not read either, are
+read as XLIB draws them. Each format is a `bitmap_font_decoder` in the `font_registry`.
 
 ```cpp
 #include <onyx_font/font_registry.hh>
@@ -58,10 +59,11 @@ formats (Windows, GEM, BGI). The **Bits** column gives bits per pixel.
 | `tran` | TranFont | .gda | 1 | Transylvania I and II |
 | `ww_bitfont_nox_short` | WW BitFont (NoX, short header) | .fnt | 1 | Nox (number.fnt) |
 | `ww_v1` | WWFont v1 | .fnt | 1 | Wargame Construction Set, DragonStrike, A Nightmare on Elm Street |
+| `xlib` | XLIB font | .fnt | 1 | Programs drawing with XLIB; its nine fonts are built in (`xlib_font.hh`) |
 
 `ww_v1` is a 1,024-byte file with nothing else to check, so detection skips it and it loads by
 name only. Nox's short header has no signature: it is detected last, and only when the file holds
-exactly its glyphs.
+exactly its glyphs. An XLIB font has only its sizes to check too, so it loads by name only.
 
 Packings: Dynamix v4/v5 use Dynamix RLE or LZW; JazzFntC uses Jazz RLE; EmoFnt uses PPP RLE;
 MythFont uses flag RLE or collapsed transparency. A packed stream must unpack to exactly the size
@@ -106,7 +108,9 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
   end elsewhere (MEDCHISL.FNT: row 10).
 - **Gap.** BitFonts, MythFont and CentFont set one pixel between characters (a MythFont space
   then advances 5, as Sherlock Holmes draws it; Centurion's font descriptors, in the game's code,
-  say 1) and D2K reads the gap from its header, all as `glyph_spacing::c_space`.
+  say 1) and D2K reads the gap from its header, all as `glyph_spacing::c_space`. An XLIB glyph
+  whose ink passes its width keeps its ink, with a C-space below 0 that brings the advance back
+  to its width: FIXED6X8's 127 is 7 pixels of ink, 6 of advance.
 
 ## Character sets
 
@@ -116,6 +120,8 @@ exceptions:
   page 437 codes.
 - **Space Quest V (DYN SQ5):** `charset::cp437`. Sierra's fonts draw code page 437 above 0x7F
   (the French release's 0x82 is é, 0x9B ¢, 0x9E ₧).
+- **XLIB:** `charset::cp437`. FIXED6X8 and VAR6X8 draw page 437's arrows at 30 and 31, and
+  FIXED6X8 its house at 127.
 - **BitFonts with codes above 0xFF:** `charset::unicode`.
 
 ## Where onyx_font differs from the editor

@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace onyx_font::internal::game {
@@ -88,4 +89,10 @@ namespace onyx_font::internal::game {
     bitmap_font load_kotb(std::span<const std::uint8_t> data);
     bool sniff_tran(std::span<const std::uint8_t> data) noexcept;
     bitmap_font load_tran(std::span<const std::uint8_t> data);
+
+    // XLIB, a Mode X library for DOS (xlib.cc)
+    bool sniff_xlib(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_xlib(std::span<const std::uint8_t> data);
+    /// An XLIB font named @p name, as the built-in ones are
+    bitmap_font load_xlib(std::span<const std::uint8_t> data, std::string name);
 }

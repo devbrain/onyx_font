@@ -448,7 +448,8 @@ auto font = font_factory::load_raw(data, opts);
 ### Loading Game Fonts
 
 27 bitmap font formats of DOS and Windows games load through the font registry, detected from the data
-or by decoder name. See [Game Fonts](game_fonts.md) for the formats.
+or by decoder name, and XLIB's fonts by the decoder name "xlib". See [Game Fonts](game_fonts.md) for
+the formats.
 
 ```cpp
 #include <onyx_font/font_registry.hh>
@@ -460,6 +461,19 @@ if (const auto* decoder = registry.find_bitmap_decoder(data)) {
 
 // A format detection skips (its decoder's auto_detect() is false) loads by name
 bitmap_font font = registry.find_bitmap_decoder("ww_v1")->load(data, 0);
+```
+
+### Built-in Fonts
+
+IBM's BIOS fonts and XLIB's nine fonts are built in, each loaded at its first use:
+
+```cpp
+#include <onyx_font/bios_font.hh>
+#include <onyx_font/xlib_font.hh>
+
+const bitmap_font& vga = bios_font_8x16();       // CP437, 8x16
+const bitmap_font& tiny = xlib_font_tiny4();     // proportional, 4 rows
+const bitmap_font& light = xlib_font_varswisl(); // proportional, light, 9 rows
 ```
 
 ---

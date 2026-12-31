@@ -97,6 +97,9 @@ target_sources(onyx_font PRIVATE
     bios_font_8x16.cc
     ${PROJECT_SOURCE_DIR}/include/onyx_font/bios_font.hh
 
+    xlib_font.cc
+    ${PROJECT_SOURCE_DIR}/include/onyx_font/xlib_font.hh
+
     font_registry.cc
     ${PROJECT_SOURCE_DIR}/include/onyx_font/font_registry.hh
     ${PROJECT_SOURCE_DIR}/include/onyx_font/decoder.hh
@@ -118,6 +121,7 @@ target_sources(onyx_font PRIVATE
     loader/game/dynamix.cc
     loader/game/jazz.cc
     loader/game/misc.cc
+    loader/game/xlib.cc
 
     utils/bitmap_glyphs_storage.cc
     ${PROJECT_SOURCE_DIR}/include/onyx_font/utils/bitmap_glyphs_storage.hh
