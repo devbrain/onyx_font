@@ -97,8 +97,19 @@ target_sources(onyx_font PRIVATE
     bios_font_8x16.cc
     ${PROJECT_SOURCE_DIR}/include/onyx_font/bios_font.hh
 
+    embedded_files.hh
     xlib_font.cc
     ${PROJECT_SOURCE_DIR}/include/onyx_font/xlib_font.hh
+    chen_font.cc
+    ${PROJECT_SOURCE_DIR}/include/onyx_font/chen_font.hh
+    cygraph_font.cc
+    ${PROJECT_SOURCE_DIR}/include/onyx_font/cygraph_font.hh
+    grafx_font.cc
+    ${PROJECT_SOURCE_DIR}/include/onyx_font/grafx_font.hh
+    spx_font.cc
+    ${PROJECT_SOURCE_DIR}/include/onyx_font/spx_font.hh
+    pix2_font.cc
+    ${PROJECT_SOURCE_DIR}/include/onyx_font/pix2_font.hh
 
     font_registry.cc
     ${PROJECT_SOURCE_DIR}/include/onyx_font/font_registry.hh
@@ -122,6 +133,8 @@ target_sources(onyx_font PRIVATE
     loader/game/jazz.cc
     loader/game/misc.cc
     loader/game/xlib.cc
+    loader/game/grafx.cc
+    loader/game/spx.cc
 
     utils/bitmap_glyphs_storage.cc
     ${PROJECT_SOURCE_DIR}/include/onyx_font/utils/bitmap_glyphs_storage.hh
@@ -173,6 +186,167 @@ if(NEUTRINO_ONYX_FONT_LOADER_TTF)
     )
     target_compile_definitions(onyx_font PUBLIC ONYX_FONT_HAS_LOADER_TTF=1)
 endif()
+
+# =============================================================================
+# Built-in fonts: their files, embedded in each enum's order
+# =============================================================================
+
+include(${PROJECT_SOURCE_DIR}/cmake/onyx_font_embed.cmake)
+set(_fonts ${PROJECT_SOURCE_DIR}/data/fonts)
+
+onyx_font_embed(onyx_font xlib FILES
+    "${_fonts}/xlib/TINY4.FNT"
+    "${_fonts}/xlib/SMALTHIN.FNT"
+    "${_fonts}/xlib/FIXED6X8.FNT"
+    "${_fonts}/xlib/VAR6X8.FNT"
+    "${_fonts}/xlib/CRISP6X9.FNT"
+    "${_fonts}/xlib/VARSWISL.FNT"
+    "${_fonts}/xlib/VARSWISB.FNT"
+    "${_fonts}/xlib/MODERNB.FNT"
+    "${_fonts}/xlib/TIMPANI.FNT"
+)
+
+onyx_font_embed(onyx_font chen FILES
+    "${_fonts}/chen/0606.FNT"
+    "${_fonts}/chen/0608.FNT"
+    "${_fonts}/chen/0808ART.FNT"
+    "${_fonts}/chen/0808COM.FNT"
+    "${_fonts}/chen/0808OLD.FNT"
+    "${_fonts}/chen/0808ONE#.FNT"
+    "${_fonts}/chen/0808SIM#.FNT"
+    "${_fonts}/chen/0808SPC.FNT"
+    "${_fonts}/chen/0808SPC2.FNT"
+    "${_fonts}/chen/0812ONE.FNT"
+    "${_fonts}/chen/0814ONE.FNT"
+    "${_fonts}/chen/0912SYS.FNT"
+    "${_fonts}/chen/0916COM.FNT"
+    "${_fonts}/chen/0916COUR.FNT"
+    "${_fonts}/chen/0916OLD.FNT"
+    "${_fonts}/chen/0916ROM.FNT"
+    "${_fonts}/chen/0916SYS.FNT"
+    "${_fonts}/chen/1212SIM#.FNT"
+    "${_fonts}/chen/1216ROM#.FNT"
+    "${_fonts}/chen/1616BLD#.FNT"
+    "${_fonts}/chen/1616CHN.FNT"
+    "${_fonts}/chen/1616COM.FNT"
+    "${_fonts}/chen/1616CUT.FNT"
+    "${_fonts}/chen/1616GTH#.FNT"
+    "${_fonts}/chen/1616HND.FNT"
+    "${_fonts}/chen/1616LCD.FNT"
+    "${_fonts}/chen/1616OLD.FNT"
+    "${_fonts}/chen/1616ROM#.FNT"
+    "${_fonts}/chen/1616SIM#.FNT"
+    "${_fonts}/chen/1616SPC.FNT"
+    "${_fonts}/chen/1616SPC2.FNT"
+    "${_fonts}/chen/2424BLD.FNT"
+    "${_fonts}/chen/2424ROM.FNT"
+    "${_fonts}/chen/2424ROUD.FNT"
+)
+
+onyx_font_embed(onyx_font cygraph FILES
+    "${_fonts}/cygraph/Alps10Font.bin"
+    "${_fonts}/cygraph/Georgianfont.bin"
+    "${_fonts}/cygraph/Alps7Font.bin"
+    "${_fonts}/cygraph/Alps8Font.bin"
+    "${_fonts}/cygraph/Alps9Font.bin"
+    "${_fonts}/cygraph/Antiquefont.bin"
+    "${_fonts}/cygraph/Font36.bin"
+    "${_fonts}/cygraph/Courierfont.bin"
+    "${_fonts}/cygraph/Blcksnsffont.bin"
+    "${_fonts}/cygraph/Blockfont.bin"
+    "${_fonts}/cygraph/Lcdfont.bin"
+    "${_fonts}/cygraph/Boldfont.bin"
+    "${_fonts}/cygraph/Alps11Font.bin"
+    "${_fonts}/cygraph/Bigseriffont.bin"
+    "${_fonts}/cygraph/Modernfont.bin"
+    "${_fonts}/cygraph/Ocrfont.bin"
+    "${_fonts}/cygraph/Cntdownfont.bin"
+    "${_fonts}/cygraph/Computerfont.bin"
+    "${_fonts}/cygraph/Futurefont.bin"
+    "${_fonts}/cygraph/Gaelicfont.bin"
+    "${_fonts}/cygraph/Font44.bin"
+    "${_fonts}/cygraph/Font8X10.bin"
+    "${_fonts}/cygraph/Alpsfont.bin"
+    "${_fonts}/cygraph/Cyrillicfont.bin"
+    "${_fonts}/cygraph/Alps6Font.bin"
+    "${_fonts}/cygraph/Scribblefont.bin"
+    "${_fonts}/cygraph/Scriptfont.bin"
+    "${_fonts}/cygraph/Script2Font.bin"
+    "${_fonts}/cygraph/Dragonfont.bin"
+    "${_fonts}/cygraph/Font30.bin"
+    "${_fonts}/cygraph/Sidefont.bin"
+    "${_fonts}/cygraph/Font3Q.bin"
+    "${_fonts}/cygraph/Similitefont.bin"
+    "${_fonts}/cygraph/Italicfont.bin"
+    "${_fonts}/cygraph/Font8X11Sns.bin"
+    "${_fonts}/cygraph/Sanseriffont.bin"
+    "${_fonts}/cygraph/Medievalfont.bin"
+    "${_fonts}/cygraph/Font8X8Thin.bin"
+    "${_fonts}/cygraph/Hollowfont.bin"
+    "${_fonts}/cygraph/Frankfrtfont.bin"
+    "${_fonts}/cygraph/Fresnofont.bin"
+    "${_fonts}/cygraph/Oldengfont.bin"
+    "${_fonts}/cygraph/Broadwayfont.bin"
+    "${_fonts}/cygraph/Hebrewfont.bin"
+    "${_fonts}/cygraph/Italicsfont.bin"
+    "${_fonts}/cygraph/Ittfont.bin"
+    "${_fonts}/cygraph/Superfont.bin"
+    "${_fonts}/cygraph/Greekfont.bin"
+    "${_fonts}/cygraph/Romanfont.bin"
+    "${_fonts}/cygraph/Thaifont.bin"
+    "${_fonts}/cygraph/Thinfont.bin"
+    "${_fonts}/cygraph/Hugefont.bin"
+    "${_fonts}/cygraph/Hylasfont.bin"
+    "${_fonts}/cygraph/Ocr2Font.bin"
+    "${_fonts}/cygraph/Smallfont.bin"
+    "${_fonts}/cygraph/Font8X14Thi.bin"
+    "${_fonts}/cygraph/Smalcapsfont.bin"
+    "${_fonts}/cygraph/Stretchfont.bin"
+    "${_fonts}/cygraph/Senaplfont.bin"
+    "${_fonts}/cygraph/Decofont.bin"
+    "${_fonts}/cygraph/Hearstfont.bin"
+)
+
+onyx_font_embed(onyx_font grafx FILES
+    "${_fonts}/grafx/ANTIQUE.CHS"
+    "${_fonts}/grafx/ATRAX.CHS"
+    "${_fonts}/grafx/BOLD.CHS"
+    "${_fonts}/grafx/BROADWAY.CHS"
+    "${_fonts}/grafx/COMPUTER.CHS"
+    "${_fonts}/grafx/COURIER.CHS"
+    "${_fonts}/grafx/DESCENT.CHS"
+    "${_fonts}/grafx/DRAGON.CHS"
+    "${_fonts}/grafx/FRANKFRT.CHS"
+    "${_fonts}/grafx/FUTURE.CHS"
+    "${_fonts}/grafx/HOLLOW.CHS"
+    "${_fonts}/grafx/HYENA.CHS"
+    "${_fonts}/grafx/ITALIC.CHS"
+    "${_fonts}/grafx/LCD.CHS"
+    "${_fonts}/grafx/LITE.CHS"
+    "${_fonts}/grafx/LITTN2.CHS"
+    "${_fonts}/grafx/MEDIEVAL.CHS"
+    "${_fonts}/grafx/NEW.CHS"
+    "${_fonts}/grafx/OCR.CHS"
+    "${_fonts}/grafx/ROMAN.CHS"
+    "${_fonts}/grafx/SANS.CHS"
+    "${_fonts}/grafx/SCRIBBLE.CHS"
+    "${_fonts}/grafx/SCRIPT.CHS"
+    "${_fonts}/grafx/STAKKA.CHS"
+)
+
+onyx_font_embed(onyx_font spx FILES
+    "${_fonts}/spx/STOP.SFN"
+    "${_fonts}/spx/DEFSFN.SFN"
+    "${_fonts}/spx/MONO8.SFN"
+    "${_fonts}/spx/SCIFI.SFN"
+    "${_fonts}/spx/WEST.SFN"
+    "${_fonts}/spx/SYSF.SFN"
+    "${_fonts}/spx/TINY.SFN"
+)
+
+onyx_font_embed(onyx_font pix2 FILES
+    "${_fonts}/pix2/SMALL.FNT"
+)
 
 # =============================================================================
 # Target Configuration

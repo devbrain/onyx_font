@@ -448,8 +448,8 @@ auto font = font_factory::load_raw(data, opts);
 ### Loading Game Fonts
 
 27 bitmap font formats of DOS and Windows games load through the font registry, detected from the data
-or by decoder name, and XLIB's fonts by the decoder name "xlib". See [Game Fonts](game_fonts.md) for
-the formats.
+or by decoder name; so do the fonts of XLIB ("xlib"), GrafX ("gscharset", detected), the SPX Library
+("spx_sfn") and Pix2 ("pix2"). See [Game Fonts](game_fonts.md) for the formats.
 
 ```cpp
 #include <onyx_font/font_registry.hh>
@@ -465,15 +465,28 @@ bitmap_font font = registry.find_bitmap_decoder("ww_v1")->load(data, 0);
 
 ### Built-in Fonts
 
-IBM's BIOS fonts and XLIB's nine fonts are built in, each loaded at its first use:
+IBM's BIOS fonts and the fonts of DOS programs and graphics libraries are built in, each
+collection loaded at its first use. A collection is an enum and a lookup, with each font's file
+beside it; the headers give each library's spacing rule and credit.
 
 ```cpp
 #include <onyx_font/bios_font.hh>
+#include <onyx_font/chen_font.hh>
+#include <onyx_font/cygraph_font.hh>
+#include <onyx_font/grafx_font.hh>
+#include <onyx_font/pix2_font.hh>
+#include <onyx_font/spx_font.hh>
 #include <onyx_font/xlib_font.hh>
 
-const bitmap_font& vga = bios_font_8x16();       // CP437, 8x16
-const bitmap_font& tiny = xlib_font_tiny4();     // proportional, 4 rows
-const bitmap_font& light = xlib_font_varswisl(); // proportional, light, 9 rows
+const bitmap_font& vga = bios_font_8x16();                         // CP437, 8x16
+const bitmap_font& tiny = xlib_font(xlib_face::tiny4);             // XLIB: proportional, 4 rows
+const bitmap_font& gothic = chen_font(chen_face::gothic_16x16);    // Jou-Nan Chen's, 34 fonts
+const bitmap_font& dragon = cygraph_font(cygraph_face::dragon);    // Cyest Graph's, 61 fonts
+const bitmap_font& hyena = grafx_font(grafx_face::hyena);          // GrafX's, 8-bit grey levels
+const vector_font& littn2 = grafx_vector_font(grafx_face::littn2); // GrafX's vector font
+const bitmap_font& scifi = spx_font(spx_face::scifi);              // the SPX Library's, shaded
+const bitmap_font& pix = pix2_font(pix2_face::small_font);         // Pix2's
+std::span<const std::uint8_t> file = xlib_font_file(xlib_face::tiny4); // TINY4.FNT, byte for byte
 ```
 
 ---

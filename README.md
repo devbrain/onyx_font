@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/devbrain/onyx_font/actions/workflows/ci.yml/badge.svg)](https://github.com/devbrain/onyx_font/actions/workflows/ci.yml)
 
-A modern C++20 library for loading, manipulating, and rendering fonts from multiple formats including Windows FON/FNT, TrueType, OpenType, Borland BGI files, 27 bitmap font formats of DOS and Windows games, and the fonts of XLIB, a DOS Mode X library.
+A modern C++20 library for loading, manipulating, and rendering fonts from multiple formats including Windows FON/FNT, TrueType, OpenType, Borland BGI files, 27 bitmap font formats of DOS and Windows games, and the fonts of XLIB, GrafX, the SPX Library and Pix2, DOS graphics libraries.
 
 ---
 
@@ -10,7 +10,7 @@ A modern C++20 library for loading, manipulating, and rendering fonts from multi
 
 - **Multi-format support** - Load fonts from TTF, OTF, TTC, Windows FON/FNT, GEM, and Borland BGI files
 - **Game fonts** - 27 bitmap font formats of DOS and Windows games and tools (Westwood, Dynamix, Jazz Jackrabbit, ...), ported from Nyerguds' Westwood Font Editor, and Nox's as OpenNox reads them; tested on fonts from the games themselves
-- **Built-in fonts** - IBM's BIOS fonts (8x8, 8x14, 8x16) and XLIB's nine small hand-tuned faces, embedded
+- **Built-in fonts** - IBM's BIOS fonts (8x8, 8x14, 8x16) and 136 fonts of DOS programs and graphics libraries of the 1990s, byte for byte and spaced as their libraries drew them: XLIB's 9, Jou-Nan Chen's 34, Cyest Graph's 61, GrafX's 24 (one of them a vector font), the SPX Library's 7 and Pix2's 1
 - **Extensible architecture** - Add custom format decoders without modifying library source
 - **Automatic format detection** - Analyze font containers and enumerate embedded fonts
 - **High-quality rendering** - Antialiased text rasterization with subpixel positioning
@@ -36,6 +36,9 @@ A modern C++20 library for loading, manipulating, and rendering fonts from multi
 | Raw BIOS | .bin | VGA/EGA font dumps (8x8, 8x14, 8x16) |
 | Game fonts | .fnt, .fon, .f4, .f16, .esi, .pr, .000, .0fn, .ppp, .vgs, .gda | 27 game formats: Westwood, Dynamix, Jazz Jackrabbit, ... (see [Game Fonts](docs/game_fonts.md)) |
 | XLIB | .fnt | XLIB's user fonts, fixed or proportional, up to 8 pixels wide |
+| GrafX | .chs | GrafX's fonts: 1-bit and 8-bit bitmap fonts, and vector fonts |
+| SPX Library | .sfn | SPX's fonts, a sprite a glyph in up to 256 colours |
+| Pix2 | .fnt | Pix2's fonts, up to 8 x 8, mono or in colours |
 
 ## Requirements
 
@@ -334,13 +337,32 @@ gives them in Bm437_IBM_BIOS, Bm437_IBM_EGA_8x14 and Bm437_IBM_VGA_8x16. The pac
 that "the raw bitmap typefaces are not copyrightable" (in the US) and that VileR does "not claim
 any rights to the original raster binary data charsets"; its own font files are CC BY-SA 4.0.
 
-The built-in XLIB fonts (`xlib_font_tiny4()` and the others, and their files) are the nine fonts of
+The built-in XLIB fonts (`xlib_font()` and `xlib_font_file()`) are the nine fonts of
 XLIB (its tenth .FNT file, 6X8B, is a copy of FIXED6X8), Themie Gouthas' Mode X library for DOS
 (with code by Matthew MacKenzie), in Tristan Tarrant's conversion for Borland and Turbo Pascal,
 unmodified. XLIB.DOC places the library "in the public domain" and asks that it stay there and that
 no "modified or incomplete versions of this library" be distributed; its title box reads "I
 informally reserve all rights to the code in XLIB", and contributors' rights to their code are
 reserved likewise.
+
+The other built-in fonts are their files, unmodified, with their authors' credits. The files are
+still their authors'; a bitmap typeface's design is not protected in the US, and in the UK and
+Germany its protection, 25 years, has passed.
+
+- `chen_font()`: the 34 fonts of Jou-Nan Chen's VGA and SuperVGA programs for DOS, "Copyright (C)
+  1994 by Jou-Nan Chen" (National Chung-Hsing University, Taiwan). His notes ask that the
+  copyright of his data be written where it is used, and that it not be used commercially.
+- `cygraph_font()`: 61 of the fonts of Cyest Graph 3.2, the graphics unit of Cyest Desk 3.0,
+  "Copyright (c) 1997 Prana's PC. All right reserved." The other three are copies of IBM's
+  BIOS fonts.
+- `grafx_font()` and `grafx_vector_font()`: the 24 fonts of GrafX 1.4, "(c) 1996-1998 by Stefan
+  Goehler, Germany", which GRAFX.TXT calls freeware but for commercial use. Its other three
+  fonts are copies of IBM's BIOS fonts.
+- `spx_font()`: the seven fonts of the SPX Library 3.0's font demo, "The SPX Library Copyright
+  1993 Scott D. Ramsay", a shareware library whose notes ask that it be passed on with all its
+  files.
+- `pix2_font()`: SMALL.FNT of Pix2 1.4.1, "Copyright(c)1997, Jonathan Nicolas, Ethan Brodsky,
+  Jason Morriss, Yuri Kirsanov".
 
 ## Contributing
 

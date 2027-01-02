@@ -90,6 +90,22 @@ namespace onyx_font::internal::game {
     bool sniff_tran(std::span<const std::uint8_t> data) noexcept;
     bitmap_font load_tran(std::span<const std::uint8_t> data);
 
+    // GrafX, a VESA graphics unit for Turbo Pascal (grafx.cc): its bitmap fonts, 1-bit and 8-bit
+    bool sniff_gscharset(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_gscharset(std::span<const std::uint8_t> data);
+
+    // The SPX Library, a VGA game library for Turbo Pascal (spx.cc)
+    bool sniff_spx_sfn(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_spx_sfn(std::span<const std::uint8_t> data);
+    /// An SPX font named @p name, as the built-in ones are
+    bitmap_font load_spx_sfn(std::span<const std::uint8_t> data, std::string name);
+
+    // Pix2, a VGA game library for Turbo Pascal (spx.cc)
+    bool sniff_pix2(std::span<const std::uint8_t> data) noexcept;
+    bitmap_font load_pix2(std::span<const std::uint8_t> data);
+    /// A Pix2 font named @p name, as the built-in one is
+    bitmap_font load_pix2(std::span<const std::uint8_t> data, std::string name);
+
     // XLIB, a Mode X library for DOS (xlib.cc)
     bool sniff_xlib(std::span<const std::uint8_t> data) noexcept;
     bitmap_font load_xlib(std::span<const std::uint8_t> data);

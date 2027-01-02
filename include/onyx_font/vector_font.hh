@@ -100,6 +100,7 @@ namespace onyx_font {
     namespace internal {
         struct win_vector_fon_loader;
         struct bgi_font_loader;
+        struct gscharset_vector_loader;
     }
 
     /**
@@ -301,6 +302,7 @@ namespace onyx_font {
     class ONYX_FONT_EXPORT vector_font {
         friend struct internal::win_vector_fon_loader;
         friend struct internal::bgi_font_loader;
+        friend struct internal::gscharset_vector_loader;
 
     public:
         /**

@@ -43,6 +43,10 @@ add_executable(onyxfont_unittest
     game_font_writers_misc.hh
     test_game_fonts_misc.cc
     test_xlib_font.cc
+    test_chen_font.cc
+    test_cygraph_font.cc
+    test_grafx_font.cc
+    test_spx_font.cc
     test_game_fonts_real.cc
 )
 

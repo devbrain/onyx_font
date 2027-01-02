@@ -33,6 +33,12 @@ namespace onyx_font::internal {
         static vector_font load(std::span<const uint8_t> data);
     };
 
+    /// GrafX's vector fonts (.chs of type 1), read as its writexy draws them (loader/game/grafx.cc)
+    struct gscharset_vector_loader {
+        static vector_font load(std::span<const uint8_t> data);
+        static bool sniff(std::span<const uint8_t> data) noexcept;
+    };
+
     /// Load bitmap font from GEM font data (.gft, Genus Microprogramming)
     struct gem_font_loader {
         static bitmap_font load(std::span<const uint8_t> data);

@@ -25,8 +25,8 @@
  * @code{.cpp}
  * #include <onyx_font/xlib_font.hh>
  *
- * const auto& tiny = onyx_font::xlib_font_tiny4();
- * const auto& serif = onyx_font::xlib_font_timpani();
+ * const auto& tiny = onyx_font::xlib_font(onyx_font::xlib_face::tiny4);
+ * const auto& tall = onyx_font::xlib_font(onyx_font::xlib_face::timpani);
  * @endcode
  *
  * Each font's file is there too, as XLIB's XRegisterUserFont takes it: a word, the first code in
@@ -44,50 +44,29 @@
 
 namespace onyx_font {
 
-    /// @brief XLIB's TINY4: proportional, 4 rows, codes 32 to 127, _ and 127 blank.
-    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font_tiny4();
-    /// @brief TINY4.FNT, 484 bytes.
-    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_tiny4_file();
+    /// XLIB's nine fonts.
+    enum class xlib_face {
+        tiny4,    ///< TINY4: proportional, 4 rows, codes 32 to 127, _ and 127 blank
+        smalthin, ///< SMALTHIN: proportional, 6 rows, codes 32 to 127, 127 blank
+        fixed6x8, ///< FIXED6X8: 6 wide, 8 rows, codes 30 to 127; its 127 inks 7 columns, as XLIB drew it
+        var6x8,   ///< VAR6X8: proportional, 8 rows, codes 30 to 126
+        crisp6x9, ///< CRISP6X9: proportional, 9 rows, codes 32 to 127, 127 blank
+        varswisl, ///< VARSWISL: proportional, light, 9 rows, codes 32 to 127, 127 blank
+        varswisb, ///< VARSWISB: proportional, bold, 9 rows, codes 32 to 127, 127 blank
+        modernb,  ///< MODERNB: proportional, bold, 10 rows, codes 32 to 127, 126 and 127 blank
+        timpani   ///< TIMPANI: proportional, 11 rows, codes 32 to 127, 126 and 127 blank
+    };
 
-    /// @brief XLIB's SMALTHIN: proportional, 6 rows, codes 32 to 127, 127 blank.
-    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font_smalthin();
-    /// @brief SMALTHIN.FNT, 676 bytes.
-    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_smalthin_file();
+    /**
+     * @brief One of XLIB's fonts, read from its file by the "xlib" decoder and named after it.
+     * @throws std::runtime_error for a value that names no XLIB font.
+     */
+    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font(xlib_face face);
 
-    /// @brief XLIB's FIXED6X8: 6 pixels wide, 8 rows, codes 30 to 127; its 127 is 7 pixels
-    ///        wide, as XLIB drew it, into the next character's first column.
-    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font_fixed6x8();
-    /// @brief FIXED6X8.FNT, 788 bytes.
-    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_fixed6x8_file();
-
-    /// @brief XLIB's VAR6X8: proportional, 8 rows, codes 30 to 126.
-    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font_var6x8();
-    /// @brief VAR6X8.FNT, 877 bytes.
-    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_var6x8_file();
-
-    /// @brief XLIB's CRISP6X9: proportional, 9 rows, codes 32 to 127, 127 blank.
-    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font_crisp6x9();
-    /// @brief CRISP6X9.FNT, 964 bytes.
-    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_crisp6x9_file();
-
-    /// @brief XLIB's VARSWISL: proportional, light, 9 rows, codes 32 to 127, 127 blank.
-    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font_varswisl();
-    /// @brief VARSWISL.FNT, 964 bytes.
-    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_varswisl_file();
-
-    /// @brief XLIB's VARSWISB: proportional, bold, 9 rows, codes 32 to 127, 127 blank.
-    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font_varswisb();
-    /// @brief VARSWISB.FNT, 964 bytes.
-    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_varswisb_file();
-
-    /// @brief XLIB's MODERNB: proportional, bold, 10 rows, codes 32 to 127, 126 and 127 blank.
-    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font_modernb();
-    /// @brief MODERNB.FNT, 1060 bytes.
-    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_modernb_file();
-
-    /// @brief XLIB's TIMPANI: proportional, 11 rows, codes 32 to 127, 126 and 127 blank.
-    [[nodiscard]] ONYX_FONT_EXPORT const bitmap_font& xlib_font_timpani();
-    /// @brief TIMPANI.FNT, 1156 bytes.
-    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_timpani_file();
+    /**
+     * @brief The font's .FNT file, byte for byte (TINY4.FNT is 484 bytes, TIMPANI.FNT 1156).
+     * @throws std::runtime_error for a value that names no XLIB font.
+     */
+    [[nodiscard]] ONYX_FONT_EXPORT std::span<const std::uint8_t> xlib_font_file(xlib_face face);
 
 } // namespace onyx_font

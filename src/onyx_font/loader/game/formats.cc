@@ -19,15 +19,19 @@ namespace onyx_font::internal::game {
         constexpr std::string_view ppp[] = {".ppp"};
         constexpr std::string_view vgs[] = {".vgs"};
         constexpr std::string_view gda[] = {".gda"};
+        constexpr std::string_view chs[] = {".chs"};
+        constexpr std::string_view sfn[] = {".sfn"};
     }
 
     std::span<const game_format> game_formats() noexcept {
-        // WWFontEditor's AutoDetectTypes order: certain signatures, then a size in the header, then
+        // GrafX's fonts carry a signature of 11 letters; they come first. Then WWFontEditor's
+        // AutoDetectTypes order: certain signatures, then a size in the header, then
         // checks on sizes alone. Formats random data can pass stay out of detection (auto_detect).
         // Nox's short header, which the editor does not read, has only sizes to check: it comes last
-        // of the detected formats. XLIB's fonts, which the editor does not read either, have only
-        // sizes too, and are left out of detection.
+        // of the detected formats. XLIB's, SPX's and Pix2's fonts, which the editor does not read
+        // either, have only sizes too, and are left out of detection.
         static const std::array formats{
+            game_format{"gscharset", "GrafX font", chs, true, sniff_gscharset, load_gscharset},
             game_format{"jazz_c", "JazzFntC", jazz_c, true, sniff_jazz_c, load_jazz_c},
             game_format{"dyn_v3", "DYN v3", fnt, true, sniff_dyn_v3, load_dyn_v3},
             game_format{"dyn_v4", "DYN v4", fnt, true, sniff_dyn_v4, load_dyn_v4},
@@ -58,6 +62,8 @@ namespace onyx_font::internal::game {
                         sniff_ww_bitfont_nox_short, load_ww_bitfont_nox_short},
             game_format{"ww_v1", "WWFont v1", fnt, false, sniff_ww_v1, load_ww_v1},
             game_format{"xlib", "XLIB font", fnt, false, sniff_xlib, load_xlib},
+            game_format{"spx_sfn", "SPX font", sfn, false, sniff_spx_sfn, load_spx_sfn},
+            game_format{"pix2", "Pix2 font", fnt, false, sniff_pix2, load_pix2},
         };
         return formats;
     }

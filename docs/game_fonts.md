@@ -4,8 +4,10 @@ onyx_font reads 27 bitmap font formats of DOS and Windows games and tools. The l
 from Nyerguds' [Westwood Font Editor](http://nyerguds.arsaneus-design.com/project_stuff/2016/WWFontEditor/)
 1.15 (C#, WTFPL). Nox's fonts are read as Nox reads them, after OpenNox's decoder
 ([opennox-lib](https://github.com/noxworld-dev/opennox-lib), MIT), including the short header the
-editor does not read. XLIB's fonts, of a DOS Mode X library the editor does not read either, are
-read as XLIB draws them. Each format is a `bitmap_font_decoder` in the `font_registry`.
+editor does not read. The fonts of four DOS graphics libraries the editor does not read either,
+XLIB, GrafX, the SPX Library and Pix2, are read as those libraries draw them. Each format is a
+`bitmap_font_decoder` in the `font_registry`; GrafX's vector fonts load with a
+`vector_font_decoder` of the same name, "gscharset".
 
 ```cpp
 #include <onyx_font/font_registry.hh>
@@ -60,10 +62,14 @@ formats (Windows, GEM, BGI). The **Bits** column gives bits per pixel.
 | `ww_bitfont_nox_short` | WW BitFont (NoX, short header) | .fnt | 1 | Nox (number.fnt) |
 | `ww_v1` | WWFont v1 | .fnt | 1 | Wargame Construction Set, DragonStrike, A Nightmare on Elm Street |
 | `xlib` | XLIB font | .fnt | 1 | Programs drawing with XLIB; its nine fonts are built in (`xlib_font.hh`) |
+| `gscharset` | GrafX font | .chs | 1, 8 | Programs drawing with GrafX; its 24 fonts are built in (`grafx_font.hh`) |
+| `spx_sfn` | SPX font | .sfn | 8 | Programs drawing with the SPX Library; its demo's seven fonts are built in (`spx_font.hh`) |
+| `pix2` | Pix2 font | .fnt | 1, 8 | Programs drawing with Pix2; its font is built in (`pix2_font.hh`) |
 
 `ww_v1` is a 1,024-byte file with nothing else to check, so detection skips it and it loads by
 name only. Nox's short header has no signature: it is detected last, and only when the file holds
-exactly its glyphs. An XLIB font has only its sizes to check too, so it loads by name only.
+exactly its glyphs. XLIB, SPX and Pix2 fonts have only their sizes to check too, so they load by
+name only. A GrafX font starts with its signature, 'GSCharset>>', and is detected first.
 
 Packings: Dynamix v4/v5 use Dynamix RLE or LZW; JazzFntC uses Jazz RLE; EmoFnt uses PPP RLE;
 MythFont uses flag RLE or collapsed transparency. A packed stream must unpack to exactly the size
@@ -110,7 +116,10 @@ its format names. Otherwise, or if a code makes no sense, the file is refused.
   then advances 5, as Sherlock Holmes draws it; Centurion's font descriptors, in the game's code,
   say 1) and D2K reads the gap from its header, all as `glyph_spacing::c_space`. An XLIB glyph
   whose ink passes its width keeps its ink, with a C-space below 0 that brings the advance back
-  to its width: FIXED6X8's 127 is 7 pixels of ink, 6 of advance.
+  to its width: FIXED6X8's 127 is 7 pixels of ink, 6 of advance. GrafX's bitmap fonts set the
+  distance their header gives; its 8-bit fonts, the SPX Library's and Pix2's move by each
+  glyph's own width and a pixel or two, as their libraries drew them (each built-in
+  collection's header gives its rule).
 
 ## Character sets
 
@@ -122,6 +131,7 @@ exceptions:
   (the French release's 0x82 is é, 0x9B ¢, 0x9E ₧).
 - **XLIB:** `charset::cp437`. FIXED6X8 and VAR6X8 draw page 437's arrows at 30 and 31, and
   FIXED6X8 its house at 127.
+- **GrafX, the SPX Library, Pix2:** `charset::cp437`, as DOS drew them.
 - **BitFonts with codes above 0xFF:** `charset::unicode`.
 
 ## Where onyx_font differs from the editor

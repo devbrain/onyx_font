@@ -508,6 +508,43 @@ namespace onyx_font {
             }
         };
 
+        // GrafX vector font decoder (.chs of type 1)
+        class gscharset_vector_decoder_impl : public vector_font_decoder {
+        public:
+            [[nodiscard]] std::string_view name() const noexcept override {
+                return "gscharset";
+            }
+
+            [[nodiscard]] std::span<const std::string_view> extensions() const noexcept override {
+                static constexpr std::string_view ext[] = {".chs"};
+                return ext;
+            }
+
+            [[nodiscard]] bool sniff(std::span<const std::uint8_t> data) const noexcept override {
+                return internal::gscharset_vector_loader::sniff(data);
+            }
+
+            [[nodiscard]] std::vector<font_entry> enumerate(
+                std::span<const std::uint8_t> data) const override {
+                const auto font = internal::gscharset_vector_loader::load(data);
+                font_entry entry;
+                entry.name = font.get_name();
+                entry.type = font_type::VECTOR;
+                entry.pixel_height = 0;
+                entry.point_size = 0;
+                entry.weight = 400;
+                entry.italic = false;
+                return {entry};
+            }
+
+            [[nodiscard]] vector_font load(
+                std::span<const std::uint8_t> data,
+                std::size_t index) const override {
+                THROW_IF(index != 0, std::out_of_range, "GrafX fonts contain only one font");
+                return internal::gscharset_vector_loader::load(data);
+            }
+        };
+
 #if defined(ONYX_FONT_HAS_LOADER_FON)
         // Windows vector FON/FNT decoder
         class win_vector_fon_decoder_impl : public vector_font_decoder {
@@ -765,6 +802,7 @@ namespace onyx_font {
 
         // Vector decoders
         m_impl->vector_decoders.push_back(std::make_unique<bgi_font_decoder_impl>());
+        m_impl->vector_decoders.push_back(std::make_unique<gscharset_vector_decoder_impl>());
 #if defined(ONYX_FONT_HAS_LOADER_FON)
         m_impl->vector_decoders.push_back(std::make_unique<win_vector_fon_decoder_impl>());
 #endif

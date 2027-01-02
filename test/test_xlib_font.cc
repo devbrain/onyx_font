@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -55,8 +56,7 @@ namespace {
     }
 
     struct built_in {
-        const bitmap_font& (*font)();
-        std::span<const std::uint8_t> (*file)();
+        xlib_face face;
         const char* name;
         int rows;
         char32_t first;
@@ -66,15 +66,15 @@ namespace {
 
     const std::vector<built_in>& built_ins() {
         static const std::vector<built_in> fonts{
-            {xlib_font_tiny4, xlib_font_tiny4_file, "TINY4", 4, 32, 127, 4},
-            {xlib_font_smalthin, xlib_font_smalthin_file, "SMALTHIN", 6, 32, 127, 5},
-            {xlib_font_fixed6x8, xlib_font_fixed6x8_file, "FIXED6X8", 8, 30, 127, 7},
-            {xlib_font_var6x8, xlib_font_var6x8_file, "VAR6X8", 8, 30, 126, 7},
-            {xlib_font_crisp6x9, xlib_font_crisp6x9_file, "CRISP6X9", 9, 32, 127, 7},
-            {xlib_font_varswisl, xlib_font_varswisl_file, "VARSWISL", 9, 32, 127, 7},
-            {xlib_font_varswisb, xlib_font_varswisb_file, "VARSWISB", 9, 32, 127, 7},
-            {xlib_font_modernb, xlib_font_modernb_file, "MODERNB", 10, 32, 127, 8},
-            {xlib_font_timpani, xlib_font_timpani_file, "TIMPANI", 11, 32, 127, 9},
+            {xlib_face::tiny4, "TINY4", 4, 32, 127, 4},
+            {xlib_face::smalthin, "SMALTHIN", 6, 32, 127, 5},
+            {xlib_face::fixed6x8, "FIXED6X8", 8, 30, 127, 7},
+            {xlib_face::var6x8, "VAR6X8", 8, 30, 126, 7},
+            {xlib_face::crisp6x9, "CRISP6X9", 9, 32, 127, 7},
+            {xlib_face::varswisl, "VARSWISL", 9, 32, 127, 7},
+            {xlib_face::varswisb, "VARSWISB", 9, 32, 127, 7},
+            {xlib_face::modernb, "MODERNB", 10, 32, 127, 8},
+            {xlib_face::timpani, "TIMPANI", 11, 32, 127, 9},
         };
         return fonts;
     }
@@ -131,14 +131,14 @@ TEST_SUITE("xlib fonts") {
         CHECK_FALSE(xlib().sniff(std::vector<std::uint8_t>{0x20, 0x00, 1, 0, 0x00, 9}));
         CHECK_THROWS((void)xlib().load(std::vector<std::uint8_t>{0x20, 0x00, 1, 0, 0x00, 9}, 0));
         CHECK_FALSE(xlib().auto_detect());
-        const auto* detected = font_registry::instance().find_bitmap_decoder(xlib_font_tiny4_file());
+        const auto* detected = font_registry::instance().find_bitmap_decoder(xlib_font_file(xlib_face::tiny4));
         CHECK((detected == nullptr || detected->name() != "xlib"));
     }
 
     TEST_CASE("the nine built-in fonts: their names, rows, codes and baselines, under their capitals") {
         for (const built_in& b : built_ins()) {
             CAPTURE(b.name);
-            const bitmap_font& font = b.font();
+            const bitmap_font& font = xlib_font(b.face);
             CHECK(font.get_name() == b.name);
             CHECK(font.get_charset() == charset::cp437);
             CHECK(font.get_metrics().pixel_height == b.rows);
@@ -146,17 +146,19 @@ TEST_SUITE("xlib fonts") {
             CHECK(font.get_last_char() == b.last);
             CHECK(font.get_metrics().ascent == b.ascent);
             CHECK(below_ink(font, U'H') == b.ascent);
-            CHECK(xlib().sniff(b.file()));
+            CHECK(xlib().sniff(xlib_font_file(b.face)));
         }
-        CHECK(xlib_font_tiny4_file().size() == 484);
-        CHECK(xlib_font_timpani_file().size() == 1156);
+        CHECK_THROWS_AS((void)xlib_font(static_cast<xlib_face>(9)), std::runtime_error);
+        CHECK_THROWS_AS((void)xlib_font_file(static_cast<xlib_face>(9)), std::runtime_error);
+        CHECK(xlib_font_file(xlib_face::tiny4).size() == 484);
+        CHECK(xlib_font_file(xlib_face::timpani).size() == 1156);
         // FIXED6X8's widest glyph is its house, 7 pixels of ink; the others are 6
-        CHECK(xlib_font_fixed6x8().get_metrics().max_width == 7);
-        CHECK(xlib_font_fixed6x8().get_metrics().avg_width == 6);
+        CHECK(xlib_font(xlib_face::fixed6x8).get_metrics().max_width == 7);
+        CHECK(xlib_font(xlib_face::fixed6x8).get_metrics().avg_width == 6);
     }
 
     TEST_CASE("FIXED6X8 draws its A and its arrows, and its house past its 6 pixels, as XLIB did") {
-        const bitmap_font& font = xlib_font_fixed6x8();
+        const bitmap_font& font = xlib_font(xlib_face::fixed6x8);
         CHECK(row(font, U'A', 0) == "..#...");
         CHECK(row(font, U'A', 1) == ".#.#..");
         CHECK(row(font, U'A', 4) == "#####.");
@@ -171,10 +173,10 @@ TEST_SUITE("xlib fonts") {
 
     TEST_CASE("the proportional built-ins move by each glyph's own width") {
         // TINY4: H is 6 wide, i 2; TIMPANI: H 7, i 2
-        CHECK(advance(xlib_font_tiny4(), U'H') == 6);
-        CHECK(advance(xlib_font_tiny4(), U'i') == 2);
-        CHECK(row(xlib_font_tiny4(), U'H', 1) == ".#####");
-        CHECK(advance(xlib_font_timpani(), U'H') == 7);
-        CHECK(row(xlib_font_timpani(), U'H', 4) == ".######");
+        CHECK(advance(xlib_font(xlib_face::tiny4), U'H') == 6);
+        CHECK(advance(xlib_font(xlib_face::tiny4), U'i') == 2);
+        CHECK(row(xlib_font(xlib_face::tiny4), U'H', 1) == ".#####");
+        CHECK(advance(xlib_font(xlib_face::timpani), U'H') == 7);
+        CHECK(row(xlib_font(xlib_face::timpani), U'H', 4) == ".######");
     }
 }
